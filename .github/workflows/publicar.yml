@@ -104,6 +104,12 @@ jobs:
           if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-0.9.2.zip ] && [ -f release-patches/0.9.2.py ]; then
             python3 release-patches/0.9.2.py GMJ-Recovery-Pro-Fontes-GitHub-0.9.1.zip GMJ-Recovery-Pro-Fontes-GitHub-0.9.2.zip
           fi
+      - name: Integrar monitor de progresso 0.9.3
+        shell: bash
+        run: |
+          if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-0.9.3.zip ] && [ -f release-patches/0.9.3.py ]; then
+            python3 release-patches/0.9.3.py GMJ-Recovery-Pro-Fontes-GitHub-0.9.2.zip GMJ-Recovery-Pro-Fontes-GitHub-0.9.3.zip
+          fi
       - id: source
         shell: bash
         run: |
@@ -150,7 +156,7 @@ jobs:
             if ($errors.Count) { throw ("Syntax: " + $_.Name + " " + ($errors | Out-String)) }
           }
           & .\source\payload\GMJ-Recovery.ps1 -SelfTest
-          if ($env:GMJ_TEST_VERSION -in @('0.8.5','0.8.6','0.8.7','0.8.8','0.8.9','0.9.1','0.9.2')) {
+          if ($env:GMJ_TEST_VERSION -in @('0.8.5','0.8.6','0.8.7','0.8.8','0.8.9','0.9.1','0.9.2','0.9.3')) {
             $tokens=$null;$errors=$null
             $ast=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\source\payload\GMJ-Prepare.ps1).Path,[ref]$tokens,[ref]$errors)
             $fn=$ast.Find({param($a) $a -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq 'GMJMergeWin11Controls'},$true)
@@ -169,7 +175,7 @@ jobs:
             if(@($r.control | Where-Object {$_.VTOY_WIN11_BYPASS_CHECK -eq '0'}).Count -ne 1){throw 'Disable option failed'}
             Write-Host 'Ventoy merge and disable tested without accessing disks.'
           }
-          if ($env:GMJ_TEST_VERSION -in @('0.8.6','0.8.7','0.8.8','0.8.9','0.9.1','0.9.2')) {
+          if ($env:GMJ_TEST_VERSION -in @('0.8.6','0.8.7','0.8.8','0.8.9','0.9.1','0.9.2','0.9.3')) {
             $tokens=$null;$errors=$null
             $ast=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\source\payload\GMJ-Prepare.ps1).Path,[ref]$tokens,[ref]$errors)
             foreach($name in @('GMJProfileXml','GMJMergeBootProfiles')){
@@ -187,7 +193,7 @@ jobs:
             if($r.auto_install.Count -ne 2){throw 'Duplicate profile'}
             Write-Host 'XML and profile merge tests passed. No disks accessed.'
           }
-          if ($env:GMJ_TEST_VERSION -in @('0.8.8','0.8.9','0.9.1','0.9.2')) {
+          if ($env:GMJ_TEST_VERSION -in @('0.8.8','0.8.9','0.9.1','0.9.2','0.9.3')) {
             $tokens=$null;$errors=$null
             $ast=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\source\payload\GMJ-Advanced.ps1).Path,[ref]$tokens,[ref]$errors)
             $fn=$ast.Find({param($a) $a -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq 'GMJBootDecision'},$true)
@@ -202,7 +208,7 @@ jobs:
             if((GMJBootDecision $true 1 1 $true $false 0) -ne 'no-evidence'){throw 'Unnecessary repair requested'}
             Write-Host 'Seven offline decision tests passed without accessing disks.'
           }
-          if ($env:GMJ_TEST_VERSION -in @('0.8.9','0.9.1','0.9.2')) {
+          if ($env:GMJ_TEST_VERSION -in @('0.8.9','0.9.1','0.9.2','0.9.3')) {
             $tokens=$null;$errors=$null
             $ast=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\source\payload\GMJ-Advanced.ps1).Path,[ref]$tokens,[ref]$errors)
             foreach($name in @('GMJImageField','GMJImageMeta','GMJRepairSourceMatch')){
@@ -228,7 +234,7 @@ jobs:
             if(GMJRepairSourceMatch $target $source){throw 'Unknown language accepted'}
             Write-Host 'Seven source compatibility tests passed. No disks accessed.'
           }
-          if ($env:GMJ_TEST_VERSION -in @('0.9.1','0.9.2')) {
+          if ($env:GMJ_TEST_VERSION -in @('0.9.1','0.9.2','0.9.3')) {
             $tokens=$null;$errors=$null
             $ast=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\source\payload\GMJ-Update.ps1).Path,[ref]$tokens,[ref]$errors)
             $fn=$ast.Find({param($a) $a -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq 'GMJUpdateCanRestart'},$true)
@@ -248,7 +254,7 @@ jobs:
             if($hErrors.Count){throw ('Helper syntax: '+($hErrors|Out-String))}
             Write-Host 'Seven update guards and replacement helper syntax validated. No EXE replaced.'
           }
-          if ($env:GMJ_TEST_VERSION -eq '0.9.2') {
+          if ($env:GMJ_TEST_VERSION -in @('0.9.2','0.9.3')) {
             $tokens=$null;$errors=$null
             $ast=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\source\payload\Gerar-WinPE.ps1).Path,[ref]$tokens,[ref]$errors)
             $fn=$ast.Find({param($a) $a -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq 'GMJValidateBootInf'},$true)
@@ -272,6 +278,22 @@ jobs:
               if($source -match '(?i)/Recurse|/ForceUnsigned'){throw 'Unsafe broad driver injection'}
               Write-Host 'INF validation passed; recursive driver injection removed. No actual DISM build executed.'
             }finally{Remove-Item -LiteralPath $temp -Recurse -Force}
+          }
+          if ($env:GMJ_TEST_VERSION -eq '0.9.3') {
+            $tokens=$null;$errors=$null
+            $ast=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\source\payload\GMJ-Prepare.ps1).Path,[ref]$tokens,[ref]$errors)
+            $fn=$ast.Find({param($a) $a -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq 'GMJParseMediaProgress'},$true)
+            if(-not $fn){throw 'Missing progress parser'}
+            . ([scriptblock]::Create($fn.Extent.Text))
+            $log=@('GMJ_PROGRESS|1|18|Prepare','[=====100.0%=====]','GMJ_PROGRESS|2|18|Mount','[====42.6%====]') -join [Environment]::NewLine
+            $r=GMJParseMediaProgress $log
+            if($r.Step -ne 2 -or $r.Total -ne 18 -or $r.Percent -ne 42){throw 'Wrong stage or percentage'}
+            $r=GMJParseMediaProgress ($log+[Environment]::NewLine+'GMJ_PROGRESS|3|18|Package')
+            if($r.Step -ne 3 -or $null -ne $r.Percent){throw 'Old stage percentage leaked'}
+            $r=GMJParseMediaProgress (@('GMJ_PROGRESS|4|18|Package','[====78,9%====]') -join [Environment]::NewLine)
+            if($r.Percent -ne 78){throw 'Comma decimal not supported'}
+            if(GMJParseMediaProgress 'No markers'){throw 'Invented progress'}
+            Write-Host 'Progress parsing validated for stage changes, dot/comma decimals and absent data.'
           }
   build:
     needs: [prepare, validate]
