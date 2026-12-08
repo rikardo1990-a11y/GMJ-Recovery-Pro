@@ -62,6 +62,12 @@ jobs:
           if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-0.8.4.zip ] && [ -f release-patches/0.8.4.py ]; then
             python3 release-patches/0.8.4.py GMJ-Recovery-Pro-Fontes-GitHub-0.8.3.zip GMJ-Recovery-Pro-Fontes-GitHub-0.8.4.zip
           fi
+      - name: Integrar assistente de ISO 0.8.5
+        shell: bash
+        run: |
+          if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-0.8.5.zip ] && [ -f release-patches/0.8.5.py ]; then
+            python3 release-patches/0.8.5.py GMJ-Recovery-Pro-Fontes-GitHub-0.8.4.zip GMJ-Recovery-Pro-Fontes-GitHub-0.8.5.zip
+          fi
       - id: source
         shell: bash
         run: |
@@ -98,6 +104,8 @@ jobs:
           path: source
       - name: Validar scripts e interface
         shell: powershell
+        env:
+          GMJ_TEST_VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           $ErrorActionPreference='Stop'
           Get-ChildItem source/payload -Filter *.ps1 | ForEach-Object {
@@ -106,6 +114,21 @@ jobs:
             if ($errors.Count) { throw ("Syntax: " + $_.Name + " " + ($errors | Out-String)) }
           }
           & .\source\payload\GMJ-Recovery.ps1 -SelfTest
+          if ($env:GMJ_TEST_VERSION -eq '0.8.5') {
+            Add-Type -Path .\source\payload\GMJ-IsoTransfer.cs
+            $temp=Join-Path $env:RUNNER_TEMP ('gmj-iso-test-'+[guid]::NewGuid().ToString('N'))
+            [void](New-Item -ItemType Directory -Path $temp)
+            try {
+              $src=Join-Path $temp 'invalid.iso';$dst=Join-Path $temp 'output.iso'
+              [IO.File]::WriteAllText($src,'invalid ISO fixture')
+              $t=New-Object GmjIsoTransfer07
+              $t.StartImport($src,$dst)
+              $sw=[Diagnostics.Stopwatch]::StartNew()
+              while(-not $t.Done -and $sw.Elapsed.TotalSeconds -lt 10){Start-Sleep -Milliseconds 100}
+              if(-not $t.Done -or -not $t.Error -or (Test-Path $dst) -or (Test-Path ($dst+'.sha256'))){throw 'Invalid ISO import safety test failed'}
+              Write-Host 'Invalid ISO rejected without creating destination files.'
+            }finally{Remove-Item -LiteralPath $temp -Recurse -Force}
+          }
   build:
     needs: [prepare, validate]
     runs-on: ubuntu-latest
