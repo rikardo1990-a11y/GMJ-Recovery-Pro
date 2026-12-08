@@ -68,6 +68,12 @@ jobs:
           if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-0.8.5.zip ] && [ -f release-patches/0.8.5.py ]; then
             python3 release-patches/0.8.5.py GMJ-Recovery-Pro-Fontes-GitHub-0.8.4.zip GMJ-Recovery-Pro-Fontes-GitHub-0.8.5.zip
           fi
+      - name: Integrar perfis de boot 0.8.6
+        shell: bash
+        run: |
+          if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-0.8.6.zip ] && [ -f release-patches/0.8.6.py ]; then
+            python3 release-patches/0.8.6.py GMJ-Recovery-Pro-Fontes-GitHub-0.8.5.zip GMJ-Recovery-Pro-Fontes-GitHub-0.8.6.zip
+          fi
       - id: source
         shell: bash
         run: |
@@ -114,7 +120,7 @@ jobs:
             if ($errors.Count) { throw ("Syntax: " + $_.Name + " " + ($errors | Out-String)) }
           }
           & .\source\payload\GMJ-Recovery.ps1 -SelfTest
-          if ($env:GMJ_TEST_VERSION -eq '0.8.5') {
+          if ($env:GMJ_TEST_VERSION -in @('0.8.5','0.8.6')) {
             $tokens=$null;$errors=$null
             $ast=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\source\payload\GMJ-Prepare.ps1).Path,[ref]$tokens,[ref]$errors)
             $fn=$ast.Find({param($a) $a -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq 'GMJMergeWin11Controls'},$true)
@@ -132,6 +138,24 @@ jobs:
             $r=GMJMergeWin11Controls $r $false $false
             if(@($r.control | Where-Object {$_.VTOY_WIN11_BYPASS_CHECK -eq '0'}).Count -ne 1){throw 'Disable option failed'}
             Write-Host 'Ventoy merge and disable tested without accessing disks.'
+          }
+          if ($env:GMJ_TEST_VERSION -eq '0.8.6') {
+            $tokens=$null;$errors=$null
+            $ast=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\source\payload\GMJ-Prepare.ps1).Path,[ref]$tokens,[ref]$errors)
+            foreach($name in @('GMJProfileXml','GMJMergeBootProfiles')){
+              $fn=$ast.Find({param($a) $a -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq $name},$true)
+              if(-not $fn){throw "Missing function $name"}
+              . ([scriptblock]::Create($fn.Extent.Text))
+            }
+            $xml=[xml](GMJProfileXml $true $true $true)
+            if($xml.OuterXml -match 'DiskConfiguration|WillWipeDisk|ProductKey|AutoLogon|Password|AcceptEula'){throw 'Unsafe XML'}
+            if($xml.OuterXml -notmatch 'HideOnlineAccountScreens|pt-BR'){throw 'Profile missing settings'}
+            $cfg='{"control":[{"VTOY_MENU_LANGUAGE":"pt_BR"}],"auto_install":[{"image":"/Linux.iso","template":"/linux.cfg"}]}'|ConvertFrom-Json
+            $r=GMJMergeBootProfiles $cfg '/Windows.iso' @('/ventoy/gmj-perfis/012345678901234567890123456789ab/Brasil.xml')
+            if($r.auto_install.Count -ne 2 -or $r.auto_install[1].autosel -ne 0 -or $r.auto_install[1].timeout -ne 0 -or $r.control[0].VTOY_MENU_LANGUAGE -ne 'pt_BR'){throw 'Profile merge failed'}
+            $r=GMJMergeBootProfiles $r '/Windows.iso' @('/ventoy/gmj-perfis/012345678901234567890123456789ab/Conta-local.xml')
+            if($r.auto_install.Count -ne 2){throw 'Duplicate profile'}
+            Write-Host 'XML and profile merge tests passed. No disks accessed.'
           }
   build:
     needs: [prepare, validate]
