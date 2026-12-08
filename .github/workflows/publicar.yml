@@ -115,19 +115,23 @@ jobs:
           }
           & .\source\payload\GMJ-Recovery.ps1 -SelfTest
           if ($env:GMJ_TEST_VERSION -eq '0.8.5') {
-            Add-Type -Path .\source\payload\GMJ-IsoTransfer.cs
-            $temp=Join-Path $env:RUNNER_TEMP ('gmj-iso-test-'+[guid]::NewGuid().ToString('N'))
-            [void](New-Item -ItemType Directory -Path $temp)
-            try {
-              $src=Join-Path $temp 'invalid.iso';$dst=Join-Path $temp 'output.iso'
-              [IO.File]::WriteAllText($src,'invalid ISO fixture')
-              $t=New-Object GmjIsoTransfer07
-              $t.StartImport($src,$dst)
-              $sw=[Diagnostics.Stopwatch]::StartNew()
-              while(-not $t.Done -and $sw.Elapsed.TotalSeconds -lt 10){Start-Sleep -Milliseconds 100}
-              if(-not $t.Done -or -not $t.Error -or (Test-Path $dst) -or (Test-Path ($dst+'.sha256'))){throw 'Invalid ISO import safety test failed'}
-              Write-Host 'Invalid ISO rejected without creating destination files.'
-            }finally{Remove-Item -LiteralPath $temp -Recurse -Force}
+            $tokens=$null;$errors=$null
+            $ast=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\source\payload\GMJ-Prepare.ps1).Path,[ref]$tokens,[ref]$errors)
+            $fn=$ast.Find({param($a) $a -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq 'GMJMergeWin11Controls'},$true)
+            if(-not $fn){throw 'Missing Ventoy configuration function'}
+            . ([scriptblock]::Create($fn.Extent.Text))
+            $fixture='{"control":[{"VTOY_MENU_LANGUAGE":"pt_BR"},{"VTOY_WIN11_BYPASS_CHECK":"0"}],"theme":{"file":"/theme.txt"},"control_uefi":[{"VTOY_WIN11_BYPASS_NRO":"0"}]}' | ConvertFrom-Json
+            $r=GMJMergeWin11Controls $fixture $true $true
+            if($r.theme.file -ne '/theme.txt' -or $r.control[0].VTOY_MENU_LANGUAGE -ne 'pt_BR'){throw 'Existing settings lost'}
+            foreach($name in @('control','control_uefi')){
+              foreach($key in @('VTOY_WIN11_BYPASS_CHECK','VTOY_WIN11_BYPASS_NRO')){
+                $found=@($r.$name | Where-Object {$_.PSObject.Properties[$key]})
+                if($found.Count -ne 1 -or $found[0].$key -ne '1'){throw "Incorrect control: $key"}
+              }
+            }
+            $r=GMJMergeWin11Controls $r $false $false
+            if(@($r.control | Where-Object {$_.VTOY_WIN11_BYPASS_CHECK -eq '0'}).Count -ne 1){throw 'Disable option failed'}
+            Write-Host 'Ventoy merge and disable tested without accessing disks.'
           }
   build:
     needs: [prepare, validate]
