@@ -8,8 +8,8 @@ $script:gmjUpdateNext=[datetime]::MinValue
 $script:gmjUpdateQuiet=$null
 $script:gmjUpdateTickActive=$false
 $script:gmjUpdateManual=$false
-function GMJUpdateCanRestart([bool]$busy,[int]$actions,[bool]$home,[bool]$modal,[bool]$prep,[bool]$allowed){
- return ($allowed -and -not $busy -and $actions -eq 0 -and $home -and -not $modal -and -not $prep)
+function GMJUpdateCanRestart([bool]$busy,[int]$actions,[bool]$onHome,[bool]$modal,[bool]$prep,[bool]$allowed){
+ return ($allowed -and -not $busy -and $actions -eq 0 -and $onHome -and -not $modal -and -not $prep)
 }
 function GMJCheckUpdate([bool]$silent=$false){
  if($pe -or -not $env:GMJ_UNIVERSAL_EXE -or $script:gmjUpdateScheduled){return}
@@ -104,6 +104,14 @@ with zipfile.ZipFile(base) as z,zipfile.ZipFile(output,'w',zipfile.ZIP_DEFLATED)
     body=body.replace(oldmsg,"  $status.Text='Atualização verificada. Reiniciando automaticamente...'\n  $script:gmjUpdateReady=$null\n  $f.Close()")
     s=s[:start]+worker+'\nfunction GMJInstallReadyUpdate($ready){\n $expectedHash=[string]$ready.Hash;$version=[version]$ready.Version\n if($version -le $script:gmjVersion -or $expectedHash -notmatch \'^[a-f0-9]{64}$\'){throw \'Atualização inválida.\'}\n'+body+'\n}\n'+s[end:]
     s=s.replace('A atualização do aplicativo usa o GitHub. A imagem de boot é gerada localmente com os componentes oficiais da Microsoft.','Consulta a cada 5 minutos e reinício automático no Início. A imagem de boot continua separada.')
+   if n=='payload/GMJ-Prepare.ps1':
+    diagnostic="\nfunction GMJMediaFailure([string]$log,[int]$exitCode){\n $d=New-Object Windows.Forms.Form;$d.Text='Falha na criação da imagem de boot';$d.StartPosition='CenterParent';$d.ClientSize=New-Object Drawing.Size(770,500);$d.Font=New-Object Drawing.Font('Segoe UI',10);$d.BackColor=[Drawing.Color]::White;$d.MinimizeBox=$false;$d.MaximizeBox=$false\n [void](Label $d ('A criação da imagem foi interrompida. Código: '+$exitCode) 16 12 735 42)\n $contents=if(Test-Path -LiteralPath $log -PathType Leaf){@(Get-Content -LiteralPath $log -Tail 150 -ErrorAction SilentlyContinue) -join [Environment]::NewLine}else{'O processo não gerou registro.'}\n $failure=@($contents -split '\\r?\\n'|Where-Object {$_ -match '^FALHA:|^Error:|^Erro:|falhou:'}|Select-Object -Last 3) -join [Environment]::NewLine\n if(-not $failure){$failure='Consulte as últimas etapas registradas abaixo.'}\n [void](Label $d $failure 16 54 735 60)\n $t=New-Object Windows.Forms.TextBox;$t.Multiline=$true;$t.ReadOnly=$true;$t.ScrollBars='Both';$t.WordWrap=$false;$t.SetBounds(16,118,738,300);$t.Text=$contents;$d.Controls.Add($t)\n $copy=New-Object Windows.Forms.Button;$copy.Text='Copiar diagnóstico';$copy.SetBounds(16,430,190,40);$d.Controls.Add($copy)\n $copy.Add_Click({try{[Windows.Forms.Clipboard]::SetText($t.Text);$copy.Text='Copiado'}catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message)}}.GetNewClosure())\n $open=New-Object Windows.Forms.Button;$open.Text='Abrir registro completo';$open.SetBounds(218,430,220,40);$open.Enabled=(Test-Path -LiteralPath $log -PathType Leaf);$d.Controls.Add($open)\n $open.Add_Click({Start-Process -FilePath \"$env:SystemRoot\\System32\\notepad.exe\" -ArgumentList ('\"'+$log+'\"')}.GetNewClosure())\n $close=New-Object Windows.Forms.Button;$close.Text='Fechar';$close.SetBounds(625,430,129,40);$close.DialogResult='OK';$d.Controls.Add($close);$d.CancelButton=$close\n try{[void]$d.ShowDialog($f)}finally{$d.Dispose()}\n}\n"
+    anchor='function GMJPrepareMedia('
+    assert anchor in s
+    s=s.replace(anchor,diagnostic+'\n'+anchor,1)
+    old='if($proc.ExitCode -ne 0){throw "A preparação falhou. Consulte o registro: $log"}'
+    assert old in s
+    s=s.replace(old,'if($proc.ExitCode -ne 0){GMJMediaFailure $log $proc.ExitCode;throw "A imagem de boot não foi criada. Registro: $log"}',1)
    if n=='payload/GMJ-Recovery.ps1':
     old='$script:busy = $false';assert old in s
     s=s.replace(old,old+'\n$script:gmjActionDepth=0',1)
