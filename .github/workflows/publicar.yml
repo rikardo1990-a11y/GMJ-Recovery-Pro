@@ -5,6 +5,7 @@ on:
     paths:
       - 'GMJ-Recovery-Pro-Fontes-GitHub-*.zip'
       - 'release-patches/*.b64'
+      - 'release-patches/*.py'
       - '.github/workflows/publicar.yml'
   workflow_dispatch:
 permissions:
@@ -43,6 +44,12 @@ jobs:
                       dest.writestr(name, body)
               print('Todos os 27 arquivos conferidos com os hashes das fontes 0.8.1.')
           PY
+      - name: Aplicar correção 0.8.2
+        shell: bash
+        run: |
+          if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-0.8.2.zip ] && [ -f release-patches/0.8.2.py ]; then
+            python3 release-patches/0.8.2.py GMJ-Recovery-Pro-Fontes-GitHub-0.8.1.zip GMJ-Recovery-Pro-Fontes-GitHub-0.8.2.zip
+          fi
       - id: source
         shell: bash
         run: |
