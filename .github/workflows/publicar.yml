@@ -56,6 +56,12 @@ jobs:
           if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-0.8.3.zip ] && [ -f release-patches/0.8.3.py ]; then
             python3 release-patches/0.8.3.py GMJ-Recovery-Pro-Fontes-GitHub-0.8.2.zip GMJ-Recovery-Pro-Fontes-GitHub-0.8.3.zip
           fi
+      - name: Integrar alternativa Microsoft 0.8.4
+        shell: bash
+        run: |
+          if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-0.8.4.zip ] && [ -f release-patches/0.8.4.py ]; then
+            python3 release-patches/0.8.4.py GMJ-Recovery-Pro-Fontes-GitHub-0.8.3.zip GMJ-Recovery-Pro-Fontes-GitHub-0.8.4.zip
+          fi
       - id: source
         shell: bash
         run: |
