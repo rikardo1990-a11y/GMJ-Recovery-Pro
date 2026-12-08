@@ -20,7 +20,7 @@ function GMJImageMeta([string]$text){
  $sp=GMJImageField $text 'ServicePack Build'
  $v=$null
  if(-not [version]::TryParse($ver,[ref]$v)){return}
- if($v.Revision -lt 0){if($sp -notmatch '^\d+$'){return};$v=New-Object version($v.Major,$v.Minor,$v.Build,[int]$sp)}
+ if($v.Revision -lt 0){if($sp -notmatch '^\d+$'){return};$v=[version]::new($v.Major,$v.Minor,$v.Build,[int]$sp)}
  $langs=@([regex]::Matches($text,'(?im)^\s*([a-z]{2,3}-[a-z]{2,4}(?:-[a-z]{2,4})?)\s*(?:\(Default\))?\s*$')|ForEach-Object {$_.Groups[1].Value})
  $arch=(GMJImageField $text 'Architecture').ToLowerInvariant()
  if($arch -eq 'amd64'){$arch='x64'}
@@ -167,6 +167,7 @@ function GMJRepairFromImage {
   $lines.Add('Fonte compatível: '+$match.File+' | índice '+$match.Index+' | '+$match.Meta.Version)
   if(-not(Confirm (($lines -join [Environment]::NewLine)+[Environment]::NewLine+'Executar DISM RestoreHealth usando apenas a fonte selecionada? Não será executado Apply-Image ou formatação.'))){return}
   GMJAssertImageTarget $disk $os $store $dest
+  GMJCheckSourcePath $match.File $disk
   $sourcePath=$match.Source;$idx=$match.Index
   if([IO.Path]::GetExtension($sourcePath) -ieq '.esd'){
    if((Get-Volume -DriveLetter $store.Root[0] -ErrorAction Stop).SizeRemaining -lt 16GB){throw 'Reserve pelo menos 16 GB livres para converter ESD em WIM.'}
@@ -205,6 +206,8 @@ function GMJPrepareRepairSource {
   $name=[IO.Path]::GetFileNameWithoutExtension($file)+'-'+[IO.Path]::GetFileName($source)
   $final=Join-Path $dest $name
   if((Test-Path -LiteralPath $final) -or (Test-Path -LiteralPath ($final+'.sha256'))){throw 'Fonte já existe. Não será sobrescrita.'}
+  $storage=LocalStorage $dest
+  if($storage.Volume.SizeRemaining -lt (Get-Item -LiteralPath $source).Length){throw 'Espaço insuficiente no destino.'}
   $temp=$final+'.gmj-partial-'+[guid]::NewGuid().ToString('N')
   SetBusy $true 'Copiando e conferindo fonte de recuperação...'
   try{
@@ -229,6 +232,17 @@ with zipfile.ZipFile(base) as z,zipfile.ZipFile(output,'w',zipfile.ZIP_DEFLATED)
    if n=='payload/GMJ-Advanced.ps1':
     assert 'function GMJIntelligentRepair' in s
     # Offer servicing after existing boot triage has finished and its mount has been released.
+    anchor="  Info (($lines -join [Environment]::NewLine)+[Environment]::NewLine+'Relatório: '+$reportPath+[Environment]::NewLine+'Reinicie sem o pendrive para testar o sistema.')"
+    assert anchor in s
+    s=s.replace(anchor,anchor+"\n  $offerImage=$true",1)
+    start=s.index('function GMJIntelligentRepair {')
+    end=s.index("\n[void](Button $repair 'Windows não inicia",start)
+    block=s[start:end]
+    assert block.rstrip().endswith('}')
+    block=block.replace('function GMJIntelligentRepair {','function GMJIntelligentRepair {\n $offerImage=$false',1)
+    pos=block.rfind('}')
+    block=block[:pos]+" if($offerImage -and (Confirm 'Deseja verificar também o repositório de componentes e procurar uma ISO compatível para reparação?')){GMJRepairFromImage}\n"+block[pos:]
+    s=s[:start]+block+s[end:]
     s+='\n'+module+'\n'
    if n=='payload/GMJ-Recovery.ps1':
     old='{if($pe){GMJIntelligentRepair}else{$tabs.SelectedTab=$repair}}'
