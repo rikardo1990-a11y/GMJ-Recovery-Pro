@@ -92,6 +92,12 @@ jobs:
           if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-0.8.9.zip ] && [ -f release-patches/0.8.9.py ]; then
             python3 release-patches/0.8.9.py GMJ-Recovery-Pro-Fontes-GitHub-0.8.8.zip GMJ-Recovery-Pro-Fontes-GitHub-0.8.9.zip
           fi
+      - name: Integrar atualização automática 0.9.1
+        shell: bash
+        run: |
+          if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-0.9.1.zip ] && [ -f release-patches/0.9.1.py ]; then
+            python3 release-patches/0.9.1.py GMJ-Recovery-Pro-Fontes-GitHub-0.8.9.zip GMJ-Recovery-Pro-Fontes-GitHub-0.9.1.zip
+          fi
       - id: source
         shell: bash
         run: |
@@ -138,7 +144,7 @@ jobs:
             if ($errors.Count) { throw ("Syntax: " + $_.Name + " " + ($errors | Out-String)) }
           }
           & .\source\payload\GMJ-Recovery.ps1 -SelfTest
-          if ($env:GMJ_TEST_VERSION -in @('0.8.5','0.8.6','0.8.7','0.8.8','0.8.9')) {
+          if ($env:GMJ_TEST_VERSION -in @('0.8.5','0.8.6','0.8.7','0.8.8','0.8.9','0.9.1')) {
             $tokens=$null;$errors=$null
             $ast=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\source\payload\GMJ-Prepare.ps1).Path,[ref]$tokens,[ref]$errors)
             $fn=$ast.Find({param($a) $a -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq 'GMJMergeWin11Controls'},$true)
@@ -157,7 +163,7 @@ jobs:
             if(@($r.control | Where-Object {$_.VTOY_WIN11_BYPASS_CHECK -eq '0'}).Count -ne 1){throw 'Disable option failed'}
             Write-Host 'Ventoy merge and disable tested without accessing disks.'
           }
-          if ($env:GMJ_TEST_VERSION -in @('0.8.6','0.8.7','0.8.8','0.8.9')) {
+          if ($env:GMJ_TEST_VERSION -in @('0.8.6','0.8.7','0.8.8','0.8.9','0.9.1')) {
             $tokens=$null;$errors=$null
             $ast=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\source\payload\GMJ-Prepare.ps1).Path,[ref]$tokens,[ref]$errors)
             foreach($name in @('GMJProfileXml','GMJMergeBootProfiles')){
@@ -175,7 +181,7 @@ jobs:
             if($r.auto_install.Count -ne 2){throw 'Duplicate profile'}
             Write-Host 'XML and profile merge tests passed. No disks accessed.'
           }
-          if ($env:GMJ_TEST_VERSION -in @('0.8.8','0.8.9')) {
+          if ($env:GMJ_TEST_VERSION -in @('0.8.8','0.8.9','0.9.1')) {
             $tokens=$null;$errors=$null
             $ast=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\source\payload\GMJ-Advanced.ps1).Path,[ref]$tokens,[ref]$errors)
             $fn=$ast.Find({param($a) $a -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq 'GMJBootDecision'},$true)
@@ -190,7 +196,7 @@ jobs:
             if((GMJBootDecision $true 1 1 $true $false 0) -ne 'no-evidence'){throw 'Unnecessary repair requested'}
             Write-Host 'Seven offline decision tests passed without accessing disks.'
           }
-          if ($env:GMJ_TEST_VERSION -eq '0.8.9') {
+          if ($env:GMJ_TEST_VERSION -in @('0.8.9','0.9.1')) {
             $tokens=$null;$errors=$null
             $ast=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\source\payload\GMJ-Advanced.ps1).Path,[ref]$tokens,[ref]$errors)
             foreach($name in @('GMJImageField','GMJImageMeta','GMJRepairSourceMatch')){
@@ -215,6 +221,26 @@ jobs:
             $target.Languages=@()
             if(GMJRepairSourceMatch $target $source){throw 'Unknown language accepted'}
             Write-Host 'Seven source compatibility tests passed. No disks accessed.'
+          }
+          if ($env:GMJ_TEST_VERSION -eq '0.9.1') {
+            $tokens=$null;$errors=$null
+            $ast=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\source\payload\GMJ-Update.ps1).Path,[ref]$tokens,[ref]$errors)
+            $fn=$ast.Find({param($a) $a -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq 'GMJUpdateCanRestart'},$true)
+            if(-not $fn){throw 'Missing restart guard'}
+            . ([scriptblock]::Create($fn.Extent.Text))
+            if(-not(GMJUpdateCanRestart $false 0 $true $false $false $true)){throw 'Idle restart blocked'}
+            if(GMJUpdateCanRestart $true 0 $true $false $false $true){throw 'Busy restart allowed'}
+            if(GMJUpdateCanRestart $false 1 $true $false $false $true){throw 'Active operation restart allowed'}
+            if(GMJUpdateCanRestart $false 0 $false $false $false $true){throw 'Non-home restart allowed'}
+            if(GMJUpdateCanRestart $false 0 $true $true $false $true){throw 'Modal restart allowed'}
+            if(GMJUpdateCanRestart $false 0 $true $false $true $true){throw 'USB preparation restart allowed'}
+            if(GMJUpdateCanRestart $false 0 $true $false $false $false){throw 'Disabled update allowed'}
+            $helper=@($ast.FindAll({param($a) $a -is [System.Management.Automation.Language.StringConstantExpressionAst] -and $a.Value -like '*WaitForExit(60000)*'},$true))
+            if($helper.Count -ne 1){throw 'Missing replacement helper'}
+            $hTokens=$null;$hErrors=$null
+            [void][System.Management.Automation.Language.Parser]::ParseInput($helper[0].Value,[ref]$hTokens,[ref]$hErrors)
+            if($hErrors.Count){throw ('Helper syntax: '+($hErrors|Out-String))}
+            Write-Host 'Seven update guards and replacement helper syntax validated. No EXE replaced.'
           }
   build:
     needs: [prepare, validate]
