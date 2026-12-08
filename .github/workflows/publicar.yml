@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'GMJ-Recovery-Pro-Fontes-GitHub-*.zip'
+      - 'release-patches/*.b64'
+      - '.github/workflows/publicar.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,6 +19,30 @@ jobs:
       version: ${{ steps.source.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+      - name: Reconstruir fontes 0.8.1 e conferir integridade
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import base64, hashlib, json, pathlib, zipfile, zlib
+          base = pathlib.Path('GMJ-Recovery-Pro-Fontes-GitHub-0.8.0.zip')
+          patch = pathlib.Path('release-patches/0.8.1.b64')
+          output = pathlib.Path('GMJ-Recovery-Pro-Fontes-GitHub-0.8.1.zip')
+          if patch.exists() and not output.exists():
+              assert hashlib.sha256(base.read_bytes()).hexdigest() == '5d38a8429f884ae2a151e9a9c4a3a139bbead51ec71e491b9eda36bafb3851a7'
+              assert hashlib.sha256(patch.read_bytes()).hexdigest() == '3f22960f16a668da17be2cbfe848a9e422a116cf7e6082bd1b4d2d2e4a6e6401'
+              data = json.loads(zlib.decompress(base64.b64decode(patch.read_text())))
+              with zipfile.ZipFile(base) as original, zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as dest:
+                  for name, expected in data['sha256'].items():
+                      body = original.read(name) if name in original.namelist() else b''
+                      if name in data['patch']:
+                          lines = body.decode('utf-8').replace('0.8.0','0.8.1').replace('GMJ-080-','GMJ-081-').splitlines(keepends=True)
+                          for start, end, replacement in reversed(data['patch'][name]):
+                              lines[start:end] = [replacement]
+                          body = ''.join(lines).encode('utf-8')
+                      assert hashlib.sha256(body).hexdigest() == expected, name
+                      dest.writestr(name, body)
+              print('Todos os 27 arquivos conferidos com os hashes das fontes 0.8.1.')
+          PY
       - id: source
         shell: bash
         run: |
