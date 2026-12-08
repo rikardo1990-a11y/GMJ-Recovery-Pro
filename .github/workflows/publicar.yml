@@ -80,6 +80,12 @@ jobs:
           if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-0.8.7.zip ] && [ -f release-patches/0.8.7.py ]; then
             python3 release-patches/0.8.7.py GMJ-Recovery-Pro-Fontes-GitHub-0.8.6.zip GMJ-Recovery-Pro-Fontes-GitHub-0.8.7.zip
           fi
+      - name: Integrar reparação inteligente 0.8.8
+        shell: bash
+        run: |
+          if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-0.8.8.zip ] && [ -f release-patches/0.8.8.py ]; then
+            python3 release-patches/0.8.8.py GMJ-Recovery-Pro-Fontes-GitHub-0.8.7.zip GMJ-Recovery-Pro-Fontes-GitHub-0.8.8.zip
+          fi
       - id: source
         shell: bash
         run: |
@@ -126,7 +132,7 @@ jobs:
             if ($errors.Count) { throw ("Syntax: " + $_.Name + " " + ($errors | Out-String)) }
           }
           & .\source\payload\GMJ-Recovery.ps1 -SelfTest
-          if ($env:GMJ_TEST_VERSION -in @('0.8.5','0.8.6','0.8.7')) {
+          if ($env:GMJ_TEST_VERSION -in @('0.8.5','0.8.6','0.8.7','0.8.8')) {
             $tokens=$null;$errors=$null
             $ast=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\source\payload\GMJ-Prepare.ps1).Path,[ref]$tokens,[ref]$errors)
             $fn=$ast.Find({param($a) $a -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq 'GMJMergeWin11Controls'},$true)
@@ -145,7 +151,7 @@ jobs:
             if(@($r.control | Where-Object {$_.VTOY_WIN11_BYPASS_CHECK -eq '0'}).Count -ne 1){throw 'Disable option failed'}
             Write-Host 'Ventoy merge and disable tested without accessing disks.'
           }
-          if ($env:GMJ_TEST_VERSION -in @('0.8.6','0.8.7')) {
+          if ($env:GMJ_TEST_VERSION -in @('0.8.6','0.8.7','0.8.8')) {
             $tokens=$null;$errors=$null
             $ast=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\source\payload\GMJ-Prepare.ps1).Path,[ref]$tokens,[ref]$errors)
             foreach($name in @('GMJProfileXml','GMJMergeBootProfiles')){
@@ -162,6 +168,21 @@ jobs:
             $r=GMJMergeBootProfiles $r '/Windows.iso' @('/ventoy/gmj-perfis/012345678901234567890123456789ab/Conta-local.xml')
             if($r.auto_install.Count -ne 2){throw 'Duplicate profile'}
             Write-Host 'XML and profile merge tests passed. No disks accessed.'
+          }
+          if ($env:GMJ_TEST_VERSION -eq '0.8.8') {
+            $tokens=$null;$errors=$null
+            $ast=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\source\payload\GMJ-Advanced.ps1).Path,[ref]$tokens,[ref]$errors)
+            $fn=$ast.Find({param($a) $a -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq 'GMJBootDecision'},$true)
+            if(-not $fn){throw 'Boot decision function missing'}
+            . ([scriptblock]::Create($fn.Extent.Text))
+            if((GMJBootDecision $true 1 1 $true $true 0) -ne 'repair'){throw 'Missing boot files not detected'}
+            if((GMJBootDecision $false 1 1 $true $true 0) -ne 'blocked'){throw 'Unhealthy disk not blocked'}
+            if((GMJBootDecision $true 2 1 $true $true 0) -ne 'blocked'){throw 'Ambiguous Windows not blocked'}
+            if((GMJBootDecision $true 1 2 $true $true 0) -ne 'blocked'){throw 'Ambiguous EFI not blocked'}
+            if((GMJBootDecision $true 1 1 $false $true 0) -ne 'blocked'){throw 'Inaccessible EFI not blocked'}
+            if((GMJBootDecision $true 1 1 $true $false 1) -ne 'review'){throw 'BCD query error not handled'}
+            if((GMJBootDecision $true 1 1 $true $false 0) -ne 'no-evidence'){throw 'Unnecessary repair requested'}
+            Write-Host 'Seven offline decision tests passed without accessing disks.'
           }
   build:
     needs: [prepare, validate]
