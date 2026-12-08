@@ -57,7 +57,7 @@ function GMJApplyControlPalette($control,$pal){
  }elseif($control -is [Windows.Forms.Button]){
   $control.UseVisualStyleBackColor=$false
   # Preserve explicitly red destructive actions, and use a neutral card for home.
-  if($control.BackColor.R -gt 140 -and $control.BackColor.G -lt 95 -and $control.BackColor.B -lt 95){$control.ForeColor=[Drawing.Color]::White}
+  if($control.BackColor.R -gt 140 -and $control.BackColor.G -lt 65 -and $control.BackColor.B -lt 95){$control.ForeColor=[Drawing.Color]::White}
   elseif($control.Parent -eq $flow){
    $control.BackColor=$pal.Surface;$control.ForeColor=$pal.Text;$control.FlatAppearance.BorderColor=$pal.Hover;$control.FlatAppearance.MouseOverBackColor=$pal.Hover
   }else{$control.BackColor=$pal.Accent;$control.ForeColor=$pal.OnAccent;$control.FlatAppearance.MouseOverBackColor=$pal.Accent}
@@ -127,7 +127,7 @@ function Update-GMJNavigation {
   }
   $nb.Visible=($script:gmjAdvancedVisible -or $gmjBasicPages -contains $nb.Tag -or [object]::ReferenceEquals($nb.Tag,$tabs.SelectedTab))
   if([object]::ReferenceEquals($nb.Tag,$tabs.SelectedTab)){$nb.BackColor=$p.Accent;$nb.ForeColor=$p.OnAccent}else{$nb.BackColor=$p.Nav;$nb.ForeColor=$p.Text}
-  $nb.FlatAppearance.MouseOverBackColor=$p.Hover
+  $nb.FlatAppearance.MouseOverBackColor=if([object]::ReferenceEquals($nb.Tag,$tabs.SelectedTab)){$p.Accent}else{$p.Hover}
  }
 }
 '''
