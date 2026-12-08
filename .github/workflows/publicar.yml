@@ -50,6 +50,12 @@ jobs:
           if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-0.8.2.zip ] && [ -f release-patches/0.8.2.py ]; then
             python3 release-patches/0.8.2.py GMJ-Recovery-Pro-Fontes-GitHub-0.8.1.zip GMJ-Recovery-Pro-Fontes-GitHub-0.8.2.zip
           fi
+      - name: Integrar Fido 0.8.3
+        shell: bash
+        run: |
+          if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-0.8.3.zip ] && [ -f release-patches/0.8.3.py ]; then
+            python3 release-patches/0.8.3.py GMJ-Recovery-Pro-Fontes-GitHub-0.8.2.zip GMJ-Recovery-Pro-Fontes-GitHub-0.8.3.zip
+          fi
       - id: source
         shell: bash
         run: |
