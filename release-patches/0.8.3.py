@@ -20,7 +20,7 @@ $fido=Join-Path $PSScriptRoot 'GMJ-Fido.ps1'
 if(-not(Test-Path -LiteralPath $fido -PathType Leaf)){throw 'Componente Fido não encontrado. Atualize o executável GMJ.'}
 # A separate Windows PowerShell process isolates Fido's exit statements.
 # Only the original, bundled Fido script is used; no remote script is executed.
-$lang=switch($Language){'pt-BR'{'Brazil'} 'en-US'{'^English$|^English \(United States\)$|^English \(US\)$'} 'es-ES'{'^Spanish$|^Spanish \(Spain\)$'}}
+$lang=switch($Language){'pt-BR'{'Brazil'} 'en-US'{'^English$|^English (United States)$|^English (US)$'} 'es-ES'{'^Spanish$|^Spanish (Spain)$'}}
 $ps=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $psi=New-Object Diagnostics.ProcessStartInfo
 $psi.FileName=$ps
