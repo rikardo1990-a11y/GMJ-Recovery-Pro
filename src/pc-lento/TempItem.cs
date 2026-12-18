@@ -9,7 +9,7 @@ using Microsoft.Win32.SafeHandles;
 namespace GMJ.Performance
 {
     // Direct children only. Never walk directories or use a path alone to delete.
-    internal sealed class TempItem
+    internal sealed partial class TempItem
     {
         [StructLayout(LayoutKind.Sequential)]
         struct Info

@@ -12,7 +12,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace GMJ.Performance
 {
-    internal sealed class Adjustments
+    internal sealed partial class Adjustments
     {
         [DllImport("powrprof.dll")] static extern uint PowerGetActiveScheme(IntPtr root,out IntPtr scheme);
         [DllImport("powrprof.dll")] static extern uint PowerSetActiveScheme(IntPtr root,ref Guid scheme);
@@ -79,11 +79,9 @@ namespace GMJ.Performance
         static bool Fits(SafeProcessHandle h,App a,out long ticks)
         {
             long started,exit,kernel,user;ticks=0;
-            if(h.IsInvalid || !GetProcessTimesSafe(h,out started,out exit,out kernel,out user) || exit!=0 || started!=a.Started) return false;
+            if(h.IsInvalid || !Programs.GetProcessTimes(h,out started,out exit,out kernel,out user) || exit!=0 || started!=a.Started) return false;
             ticks=kernel+user;return true;
         }
-        static bool GetProcessTimesSafe(SafeProcessHandle h,out long start,out long exit,out long kernel,out long user)
-        { return Programs.GetProcessTimes(h,out start,out exit,out kernel,out user); }
         static bool CanAdjust(SafeProcessHandle h,App a)
         {
             long ticks;

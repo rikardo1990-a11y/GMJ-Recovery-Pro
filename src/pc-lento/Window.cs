@@ -10,7 +10,7 @@ using System.Linq;
 
 namespace GMJ.Performance
 {
-    public sealed class Window : Form
+    public sealed partial class Window : Form
     {
         static readonly Color Ink=Color.FromArgb(22,43,67), Blue=Color.FromArgb(18,87,174),
             Pale=Color.FromArgb(237,244,253), Amber=Color.FromArgb(147,75,4), Red=Color.FromArgb(166,36,54);
@@ -236,7 +236,7 @@ namespace GMJ.Performance
             }
             else
             {
-                if(!correcting && original==null) original=latest;
+                if(!correcting && !tuning.Active) original=latest;
                 latest=(Study)e.Result;consumed=false;
                 progress.Value=100;
                 Render();
@@ -322,12 +322,16 @@ namespace GMJ.Performance
         void Restore(bool all)
         {
             if(!tuning.Active)return;
+            int before;
+            lock(actions)before=actions.Count;
             tuning.Restore(all,AddLog);
-            if(all || !tuning.Active)
+            int after;
+            lock(actions)after=actions.Count;
+            if(all || !tuning.Active || before!=after)
             {
                 if(!work.IsBusy)
-                    status.Text=tuning.Active?"Consulte as pendências em Antes e depois.":"Ajustes temporários encerrados. Confira Antes e depois.";
-                if(all) consumed=true;
+                    status.Text=tuning.Active?"Há ajustes temporários ativos. Confira Antes e depois.":"Ajustes temporários encerrados. Confira Antes e depois.";
+                if(all || !tuning.Active) consumed=true;
                 RefreshReport();Buttons();
             }
         }

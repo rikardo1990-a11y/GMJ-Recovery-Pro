@@ -476,6 +476,16 @@ jobs:
             $icon.Dispose()
             Write-Host 'EXE product name, file description, version and icon verified.'
           }
+      - uses: actions/checkout@v4
+        with:
+          path: project
+          persist-credentials: false
+      - name: Testar o EXE final em pasta isolada
+        if: needs.prepare.outputs.version == '1.1.0'
+        shell: powershell
+        env:
+          GMJ_TEST_VERSION: ${{ needs.prepare.outputs.version }}
+        run: .\project\tests\PerformanceExe.ps1
   publish:
     if: github.ref == 'refs/heads/main'
     needs: [prepare, build, verify_exe]

@@ -7,6 +7,98 @@ using System.Runtime.InteropServices;
 
 namespace GMJ.Performance
 {
+    // This code is compiled only in the Windows test process. No fixtures enter the EXE.
+    internal sealed partial class TempItem
+    {
+        static TempItem Fixture(string root,string name)
+        {
+            string p=Path.Combine(root,name);
+            File.WriteAllText(p,"GMJ test data");
+            DateTime old=DateTime.UtcNow.AddDays(-21);
+            File.SetCreationTimeUtc(p,old);File.SetLastWriteTimeUtc(p,old);
+            using(var h=CreateFile(p,0x80,7,IntPtr.Zero,3,0x00200000,IntPtr.Zero))
+            {
+                Info i;
+                if(!Exact(h,p,out i)) throw new Exception("Test file did not pass handle checks");
+                return new TempItem(p,i);
+            }
+        }
+        internal static void VerifyFiles(Action<bool,string> check)
+        {
+            string root=Path.Combine(Environment.GetEnvironmentVariable("RUNNER_TEMP"),"gmj-sandbox-"+Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            try
+            {
+                var normal=Fixture(root,"normal.tmp");
+                check(!normal.Remove(Path.GetDirectoryName(root)) && File.Exists(normal.path),"wrong folder");
+                check(normal.Remove(root) && !File.Exists(normal.path),"delete by handle");
+                var locked=Fixture(root,"locked.tmp");
+                using(var file=File.Open(locked.path,FileMode.Open,FileAccess.Read,FileShare.None))
+                    check(!locked.Remove(root),"exclusive lock");
+                check(File.Exists(locked.path),"locked survived");
+                var modified=Fixture(root,"modified.tmp");
+                File.AppendAllText(modified.path,"data");
+                check(!modified.Remove(root) && File.Exists(modified.path),"modified file survived");
+                var replaced=Fixture(root,"replaced.tmp");
+                File.Move(replaced.path,Path.Combine(root,"before.tmp"));
+                Fixture(root,"replaced.tmp");
+                check(!replaced.Remove(root) && File.Exists(replaced.path),"file identity preserved");
+            }
+            finally { Directory.Delete(root,true); }
+        }
+    }
+
+    internal sealed partial class Adjustments
+    {
+        internal static void VerifyRestore(Action<bool,string> check)
+        {
+            // A dedicated short-lived process is created for this test and exits when stdin closes.
+            var start=new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"sort.exe"));
+            start.RedirectStandardInput=true;start.UseShellExecute=false;start.CreateNoWindow=true;
+            using(var child=Process.Start(start))
+            try
+            {
+                using(var handle=Programs.OpenProcess(0x1200,false,child.Id))
+                {
+                    long stamp,x,k,u;
+                    if(handle.IsInvalid || !Programs.GetProcessTimes(handle,out stamp,out x,out k,out u)) throw new Exception("No test process");
+                    var fixture=new App { Id=child.Id,Name=child.ProcessName,Started=stamp };
+                    check(!CanAdjust(handle,fixture),"unsupported process excluded");
+                    check(SetPriorityClass(handle,0x4000) && GetPriorityClass(handle)==0x4000,"controlled priority change");
+                    var controller=new Adjustments();
+                    fixture.Started=stamp+1;controller.changed.Add(fixture);
+                    controller.Restore(true,delegate{});
+                    check(GetPriorityClass(handle)==0x4000,"wrong creation stamp preserved");
+                    fixture.Started=stamp;controller.changed.Add(fixture);
+                    controller.Restore(true,delegate{});
+                    check(!controller.Active && GetPriorityClass(handle)==0x20,"restore normal priority");
+                    controller.changed.Add(fixture);
+                    controller.Restore(true,delegate{});
+                    check(!controller.Active && GetPriorityClass(handle)==0x20,"unrelated priority not changed");
+                }
+            }
+            finally { child.StandardInput.Close(); child.WaitForExit(2000); }
+        }
+    }
+
+    public sealed partial class Window
+    {
+        internal static void VerifyView(Study high,Study low,Action<bool,string> check)
+        {
+            using(var w=new Window())
+            {
+                w.original=high; w.latest=low; w.Render(); w.Buttons();
+                string text=String.Join("\n",w.ReportLines());
+                check(text.Contains("ANTES") && text.Contains("DEPOIS") && text.Contains("REFERÊNCIA") && text.Contains("CPU"),"comparison in report");
+                check(!w.fix.Enabled && w.pdf.Enabled && w.apps.Rows.Count>=1,"no repair for a spike");
+                w.latest=high; w.Render(); w.Buttons();
+                check(w.fix.Enabled,"eligible correction available");
+                high.BadDisk=true;high.Diagnose();w.Render();w.Buttons();
+                check(!w.fix.Enabled && w.title.Text.Contains("proteger"),"disable repairs on storage alert");
+            }
+        }
+    }
+
     public static class PerformanceTests
     {
         static int count;
@@ -60,6 +152,9 @@ namespace GMJ.Performance
             foreach(string n in new[]{"report.pdf","profile.tmp.txt","image.jpg","d:stream.tmp","old.tmp.exe","backup.zip"})
                 Check(!TempItem.Eligible(n,FileAttributes.Normal,42,old,now),"wrong name "+n);
             Check(!TempItem.Eligible("new.tmp",FileAttributes.Normal,1,now.AddDays(-13),now),"protect recent");
+            TempItem.VerifyFiles(Check);
+            Adjustments.VerifyRestore(Check);
+            Window.VerifyView(StudyForTest(12),StudyForTest(1),Check);
             var cancel=new CancellationToken(true);
             bool stopped=false;
             try { WindowsProbe.Run(6,cancel,delegate{}); } catch(OperationCanceledException) { stopped=true; }
@@ -71,7 +166,7 @@ namespace GMJ.Performance
             Check(live.StorageErrors.HasValue,"read local storage event log");
             Check(live.Lines("MEDICAO").Count()>10,"report rows");
             return "PASS: "+count+" checks, including real Windows counters (6 samples). Disk health available: "+live.DiskVerified+
-                ". No real process, power scheme or user file modified.";
+                ". Changes limited to temporary test files and a disposable child. No power plan, user app or user file modified.";
         }
     }
 }
