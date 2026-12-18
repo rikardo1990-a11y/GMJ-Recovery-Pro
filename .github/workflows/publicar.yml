@@ -1,11 +1,13 @@
 name: Validar e publicar Recovery Pro
 on:
   push:
-    branches: [main]
+    branches: [main, 'feature/pc-lento-1.1.0']
     paths:
       - 'GMJ-Recovery-Pro-Fontes-GitHub-*.zip'
       - 'release-patches/*.b64'
       - 'release-patches/*.py'
+      - 'src/pc-lento/**'
+      - 'tests/Performance*'
       - '.github/workflows/publicar.yml'
   workflow_dispatch:
 permissions:
@@ -201,6 +203,7 @@ jobs:
           path: source/
           include-hidden-files: true
   validate:
+    timeout-minutes: 12
     needs: prepare
     runs-on: windows-latest
     steps:
@@ -208,6 +211,13 @@ jobs:
         with:
           name: source
           path: source
+      - uses: actions/checkout@v4
+        with:
+          path: project
+          persist-credentials: false
+      - name: Testar regras de lentidão e medição no Windows
+        shell: powershell
+        run: .\project\tests\Performance.ps1
       - name: Validar scripts e interface
         shell: powershell
         env:
@@ -460,6 +470,7 @@ jobs:
             Write-Host 'EXE product name, file description, version and icon verified.'
           }
   publish:
+    if: github.ref == 'refs/heads/main'
     needs: [prepare, build, verify_exe]
     runs-on: ubuntu-latest
     permissions:
