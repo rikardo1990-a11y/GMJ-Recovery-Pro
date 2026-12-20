@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Management;
@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.Eventing.Reader;
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Threading;
 using System.Xml;
 using Microsoft.Win32;
@@ -239,7 +238,6 @@ namespace GMJ.Performance
             s.Uptime=GetTickCount64()/3600000.0;
             s.Hangs=EventCount("Application","TimeCreated[timediff(@SystemTime) <= 86400000] and Provider[@Name='Application Hang'] and EventID=1002");
             Boot(s);
-            Startup(s); Services(s);
             Adjustments.Energy(s);
         }
 
@@ -268,193 +266,9 @@ namespace GMJ.Performance
             {
                 progress(96,"Calculando espaço recuperável, sem excluir arquivos...");
                 TempItem.Check(study,cancel);
-                LargeFiles(study,cancel);
             }
             cancel.ThrowIfCancellationRequested();study.Finished=DateTime.Now;study.Diagnose();
             return study;
-        }
-
-        // ---- 1.3.0: startup entries, background services, large files ----
-        [ComImport, Guid("00021401-0000-0000-C000-000000000046")] class ShellLink { }
-        [ComImport, Guid("000214F9-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        interface IShellLinkW
-        {
-            void GetPath([Out,MarshalAs(UnmanagedType.LPWStr)] StringBuilder file,int max,IntPtr find,uint flags);
-        }
-        [ComImport, Guid("0000010b-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        interface IPersistFile
-        {
-            void GetClassID(out Guid id);
-            [PreserveSig] int IsDirty();
-            void Load([MarshalAs(UnmanagedType.LPWStr)] string file,uint mode);
-            void Save([MarshalAs(UnmanagedType.LPWStr)] string file,[MarshalAs(UnmanagedType.Bool)] bool remember);
-            void SaveCompleted([MarshalAs(UnmanagedType.LPWStr)] string file);
-            void GetCurFile([MarshalAs(UnmanagedType.LPWStr)] out string file);
-        }
-        static string ResolveLink(string file)
-        {
-            try
-            {
-                var link=(IShellLinkW)new ShellLink();
-                ((IPersistFile)link).Load(file,0);
-                var sb=new StringBuilder(1024);
-                link.GetPath(sb,sb.Capacity,IntPtr.Zero,0);
-                return sb.Length>0?sb.ToString():null;
-            }catch { return null; }
-        }
-        internal static string ParseTarget(string command)
-        {
-            if(String.IsNullOrWhiteSpace(command)) return "";
-            string c=command.Trim(), raw;
-            if(c.StartsWith("\"")) { int end=c.IndexOf('"',1); raw=end>1?c.Substring(1,end-1):c.Trim('"'); }
-            else { int exe=c.IndexOf(".exe",StringComparison.OrdinalIgnoreCase); raw=exe>=0?c.Substring(0,exe+4):c.Split(' ')[0]; }
-            return Environment.ExpandEnvironmentVariables(raw).Trim();
-        }
-        static void RunKey(Study s,RegistryKey root,string hive,string path,string label)
-        {
-            try
-            {
-                using(var key=root.OpenSubKey(path,false))
-                {
-                    if(key==null) return;
-                    foreach(var name in key.GetValueNames())
-                    {
-                        string cmd=Convert.ToString(key.GetValue(name));
-                        if(String.IsNullOrWhiteSpace(cmd)) continue;
-                        s.StartupItems.Add(new StartupEntry { Name=name, Command=cmd, Target=ParseTarget(cmd),
-                            Location=label, Kind="registro", Hive=hive, KeyPath=path });
-                    }
-                }
-            }catch { }
-        }
-        static void StartupFolder(Study s,Environment.SpecialFolder folder,string label)
-        {
-            try
-            {
-                string dir=Environment.GetFolderPath(folder);
-                if(String.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return;
-                foreach(var file in Directory.GetFiles(dir,"*.lnk"))
-                {
-                    string target=ResolveLink(file);
-                    s.StartupItems.Add(new StartupEntry { Name=Path.GetFileNameWithoutExtension(file),
-                        Command=target ?? "", Target=target ?? "", Location=label, Kind="pasta", FilePath=file });
-                }
-            }catch { }
-        }
-        static readonly string[] UpdaterNames={"Acrobat Synchronizer","Adobe Update","Java Update","Google Update","Dropbox Update","Acrobat Updater"};
-        static readonly string[] UpdaterExes={"AdobeCollabSync.exe","jusched.exe","GoogleUpdate.exe","DropboxUpdate.exe","AdobeARM.exe"};
-        internal static bool StartupUpdater(StartupEntry e)
-        {
-            string exe=Path.GetFileName(e.Target ?? "");
-            if(UpdaterExes.Contains(exe,StringComparer.OrdinalIgnoreCase)) return true;
-            return UpdaterNames.Any(n=>(e.Name ?? "").IndexOf(n,StringComparison.OrdinalIgnoreCase)>=0);
-        }
-        static string VersionKey(string target)
-        {
-            var dir=Path.GetFileName(Path.GetDirectoryName(target) ?? "");
-            var m=System.Text.RegularExpressions.Regex.Match(dir,"^app-([0-9]+(?:\\.[0-9]+)*)$",
-                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-            if(!m.Success) return null;
-            return String.Join(".", m.Groups[1].Value.Split('.').Select(p=>p.PadLeft(6,'0')).ToArray());
-        }
-        // Pure classification: orphan = resolved target missing on disk;
-        // duplicate = same target registered twice, or an older app-<version>
-        // sibling of the same executable (the newest is never marked).
-        internal static void ClassifyStartup(List<StartupEntry> items)
-        {
-            foreach(var e in items) e.Orphan = e.Target.Length>0 && !File.Exists(e.Target);
-            var seen=new Dictionary<string,StartupEntry>(StringComparer.OrdinalIgnoreCase);
-            foreach(var e in items)
-            {
-                if(e.Target.Length==0) continue;
-                StartupEntry first;
-                if(seen.TryGetValue(e.Target,out first)) e.Duplicate=true; else seen[e.Target]=e;
-            }
-            foreach(var group in items.Where(x=>x.Target.Length>0).GroupBy(x=>Path.GetFileName(x.Target),StringComparer.OrdinalIgnoreCase))
-            {
-                var versioned=group.Select(e=>new { E=e, V=VersionKey(e.Target) }).Where(x=>x.V!=null).ToList();
-                if(versioned.Count<2) continue;
-                var newest=versioned.OrderByDescending(x=>x.V).First().E;
-                foreach(var x in versioned) if(!Object.ReferenceEquals(x.E,newest)) x.E.Duplicate=true;
-            }
-            foreach(var e in items) if(StartupUpdater(e)) e.Updater=true;
-        }
-        internal static void Startup(Study s)
-        {
-            RunKey(s,Registry.CurrentUser,"HKCU","SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run","Registro (usuário)");
-            RunKey(s,Registry.CurrentUser,"HKCU","SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\RunOnce","Registro (usuário, uma vez)");
-            RunKey(s,Registry.LocalMachine,"HKLM","SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run","Registro (máquina)");
-            RunKey(s,Registry.LocalMachine,"HKLM","SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\RunOnce","Registro (máquina, uma vez)");
-            RunKey(s,Registry.LocalMachine,"HKLM","SOFTWARE\\Wow6432Node\\Microsoft\\Windows\\CurrentVersion\\Run","Registro (máquina, 32 bits)");
-            StartupFolder(s,Environment.SpecialFolder.Startup,"Pasta de inicialização (usuário)");
-            StartupFolder(s,Environment.SpecialFolder.CommonStartup,"Pasta de inicialização (máquina)");
-            ClassifyStartup(s.StartupItems);
-            if(!s.StartupCount.HasValue) s.StartupCount=s.StartupItems.Count;
-            if(String.IsNullOrEmpty(s.Startup))
-                s.Startup=String.Join(", ",s.StartupItems.Select(x=>x.Name).OrderBy(x=>x).Take(6).ToArray());
-        }
-        static readonly string[] UpdaterServices={"AdobeARMservice","gupdate","gupdatem","edgeupdate","edgeupdatem","dbupdate","dbupdatem"};
-        internal static void Services(Study s)
-        {
-            try
-            {
-                var all=new List<ServiceItem>(); var perPid=new Dictionary<int,int>();
-                Query(@"root\cimv2","SELECT Name,DisplayName,State,StartMode,PathName,ProcessId FROM Win32_Service",
-                    delegate(ManagementObject o) {
-                        int pid=0; try { pid=Convert.ToInt32(o["ProcessId"]); } catch { }
-                        if(pid>0) { int n; perPid[pid]=perPid.TryGetValue(pid,out n)?n+1:1; }
-                        all.Add(new ServiceItem { Name=Convert.ToString(o["Name"]), Display=Convert.ToString(o["DisplayName"]),
-                            State=Convert.ToString(o["State"]), Mode=Convert.ToString(o["StartMode"]),
-                            Path=Convert.ToString(o["PathName"]), ProcessId=pid });
-                    });
-                string win=Environment.GetFolderPath(Environment.SpecialFolder.Windows);
-                foreach(var item in all)
-                {
-                    if(item.Mode!="Auto" || String.IsNullOrWhiteSpace(item.Path)) continue;
-                    string exe=ParseTarget(item.Path);
-                    if(exe.Length==0 || exe.StartsWith(win+@"\",StringComparison.OrdinalIgnoreCase)) continue;
-                    item.Path=exe;
-                    item.Candidate=UpdaterServices.Contains(item.Name,StringComparer.OrdinalIgnoreCase);
-                    int hosted; if(item.ProcessId>0 && perPid.TryGetValue(item.ProcessId,out hosted) && hosted==1)
-                        try { using(var p=Process.GetProcessById(item.ProcessId)) item.MiB=p.WorkingSet64/1048576.0; } catch { }
-                    s.Services.Add(item);
-                }
-            }catch { }
-        }
-        // Listing only: bounded walk of the user profile, largest files kept.
-        // Nothing in this probe deletes or moves anything.
-        internal static void LargeFiles(Study s,CancellationToken cancel)
-        {
-            try
-            {
-                var found=new List<LargeFile>(); int seen=0; var sw=Stopwatch.StartNew();
-                var pending=new Stack<KeyValuePair<string,int>>();
-                foreach(var f in new[]{Environment.SpecialFolder.Desktop,Environment.SpecialFolder.MyDocuments,
-                    Environment.SpecialFolder.MyPictures,Environment.SpecialFolder.MyVideos,Environment.SpecialFolder.MyMusic})
-                { string p=Environment.GetFolderPath(f); if(p.Length>0 && Directory.Exists(p)) pending.Push(new KeyValuePair<string,int>(p,0)); }
-                string profile=Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-                string dl=profile.Length>0?Path.Combine(profile,"Downloads"):"";
-                if(dl.Length>0 && Directory.Exists(dl)) pending.Push(new KeyValuePair<string,int>(dl,0));
-                while(pending.Count>0)
-                {
-                    if(cancel.IsCancellationRequested || sw.Elapsed.TotalSeconds>5 || seen>20000) break;
-                    var cur=pending.Pop();
-                    try
-                    {
-                        foreach(var file in Directory.GetFiles(cur.Key))
-                        {
-                            if(++seen>20000) break;
-                            try { var info=new FileInfo(file);
-                                if((info.Attributes&FileAttributes.ReparsePoint)==0 && info.Length>=268435456)
-                                    found.Add(new LargeFile { Path=file, Size=info.Length }); } catch { }
-                        }
-                        if(cur.Value<4) foreach(var dir in Directory.GetDirectories(cur.Key))
-                        { try { if((new DirectoryInfo(dir).Attributes&FileAttributes.ReparsePoint)==0)
-                                    pending.Push(new KeyValuePair<string,int>(dir,cur.Value+1)); } catch { } }
-                    }catch { }
-                }
-                s.Large.AddRange(found.OrderByDescending(x=>x.Size).Take(10));
-            }catch { }
         }
     }
 }

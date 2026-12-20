@@ -1,8 +1,7 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Globalization;
-using System.IO;
 
 namespace GMJ.Performance
 {
@@ -30,27 +29,6 @@ namespace GMJ.Performance
         { Level = level; Title = title; Evidence = evidence; Advice = advice; }
     }
 
-    internal sealed class StartupEntry
-    {
-        internal string Name, Command, Target, Location, Kind, Hive, KeyPath, FilePath;
-        internal bool Orphan, Duplicate, Updater;
-        internal bool Action { get { return Orphan || Duplicate || Updater; } }
-    }
-
-    internal sealed class ServiceItem
-    {
-        internal string Name, Display, Mode, State, Path;
-        internal int ProcessId;
-        internal double? MiB;
-        internal bool Candidate;
-    }
-
-    internal sealed class LargeFile
-    {
-        internal string Path;
-        internal long Size;
-    }
-
     internal sealed class Study
     {
         internal readonly List<Sample> Data = new List<Sample>();
@@ -58,9 +36,6 @@ namespace GMJ.Performance
         internal readonly List<Finding> Findings = new List<Finding>();
         internal readonly List<TempItem> Files = new List<TempItem>();
         internal readonly List<App> Candidates = new List<App>();
-        internal readonly List<StartupEntry> StartupItems = new List<StartupEntry>();
-        internal readonly List<ServiceItem> Services = new List<ServiceItem>();
-        internal readonly List<LargeFile> Large = new List<LargeFile>();
         internal readonly string Computer = Environment.MachineName;
         internal readonly DateTime Started = DateTime.Now;
         internal DateTime Finished;
@@ -75,9 +50,7 @@ namespace GMJ.Performance
         internal bool StorageOK { get { return DiskVerified && StorageErrors == 0 && !BadDisk; } }
         internal bool ChangePlan { get { return !Danger && CpuHigh && SaverAC; } }
         internal bool CanClean { get { return LowSpace && StorageOK && Files.Count > 0; } }
-        internal bool CanFixStartup { get { return !Danger && StartupItems.Any(x=>x.Action); } }
-        internal bool CanFixServices { get { return !Danger && Services.Any(x=>x.Candidate); } }
-        internal bool CanAct { get { return !Danger && (Candidates.Count > 0 || ChangePlan || CanClean || CanFixStartup || CanFixServices || Pending); } }
+        internal bool CanAct { get { return !Danger && (Candidates.Count > 0 || ChangePlan || CanClean); } }
         internal long Bytes { get { return Files.Sum(x => x.Size); } }
         internal static bool LittleSpace(double? free, double? size)
         {
@@ -161,32 +134,12 @@ namespace GMJ.Performance
                     "Não foi possível confirmar todos os indicadores. A limpeza automática fica desativada.");
             Add(SaverAC && CpuHigh?1:0,"Energia",Power ?? "n/d",SaverAC && CpuHigh ?
                 "Com o PC na tomada, o plano Equilibrado pode reduzir a limitação de desempenho." : "A troca de plano só é oferecida na tomada, em Economia e com alta carga sustentada.");
-            int orfas = StartupItems.Count(x=>x.Action && x.Orphan),
-                duplicadas = StartupItems.Count(x=>x.Action && x.Duplicate && !x.Orphan),
-                atualizadores = StartupItems.Count(x=>x.Action && x.Updater && !x.Orphan && !x.Duplicate);
-            Add((BootSeconds>90 || StartupCount>=12 || CanFixStartup)?1:0,"Inicialização",
+            Add((BootSeconds>90 || StartupCount>=12)?1:0,"Inicialização",
                 "Último início medido: " + Num(BootSeconds," s") + " · Entradas cadastradas: " + Count(StartupCount),
-                CanFixStartup ? ("Em Corrigir automaticamente: remover " + orfas + " órfã(s), " + duplicadas +
-                    " duplicada(s) de versão antiga e desativar " + atualizadores + " atualizador(es). Reversível em Desfazer ajustes.") :
                 "Revise no Windows o que precisa abrir com o PC. A quantidade sozinha não prova lentidão." + (String.IsNullOrEmpty(Startup)?"":" Exemplos: "+Startup+"."));
             Add(Pending?1:0,"Windows","Tempo ligado: " + Num(Uptime," h") + " · Aplicativos travados em 24 h (eventos): " + Count(Hangs),
                 Pending ? "Há um pedido de reinicialização do Windows. Salve seu trabalho e reinicie quando puder." :
                 "Se houver travamentos recorrentes, consulte o histórico de confiabilidade.");
-            if (Services.Count>0)
-            {
-                var svcCand = Services.Count(x=>x.Candidate);
-                var topSvc = Services.Where(x=>x.MiB.HasValue).OrderByDescending(x=>x.MiB.Value).FirstOrDefault();
-                Add(svcCand>0?1:0,"Serviços em segundo plano",
-                    Services.Count + " serviço(s) automático(s) de terceiros" + (topSvc==null ? "" :
-                        " · Maior memória atribuída: " + topSvc.Display + " (" + Num(topSvc.MiB," MiB") + ")"),
-                    svcCand>0 ? "Em Corrigir automaticamente, os serviços de atualizador passam de Automático para Manual, sem parar o serviço agora. Reversível em Desfazer ajustes." :
-                    "Nenhum serviço automático de terceiros com ação segura indicada. Serviços do Windows não são alterados.");
-            }
-            if (Large.Count>0)
-                Add(1,"Arquivos grandes do usuário",
-                    String.Join(", ", Large.Take(3).Select(x=>Path.GetFileName(x.Path) + " (" + Num(x.Size/1073741824.0," GiB") + ")").ToArray()) +
-                        (Large.Count>3 ? " e outros " + (Large.Count-3) : ""),
-                    "São arquivos seus: o GMJ nunca os exclui automaticamente. A lista completa está em Antes e depois; decida no Armazenamento do Windows.");
             Add(0,"Métricas adicionais","Páginas lidas/s: " + Num(Data.Average(x=>x.Pages),"") + " · Memória comprometida: " +
                 Num(Data.Average(x=>x.Commit),"%") + " · Fila de CPU: " + Num(Data.Average(x=>x.Queue),""),
                 "Valores médios. n/d indica dado indisponível. A análise é local e não envia nomes de programas.");
@@ -217,17 +170,6 @@ namespace GMJ.Performance
             yield return label+"  |  "+Computer+"  |  "+Started.ToString("dd/MM/yyyy HH:mm:ss")+"  |  "+Data.Count+" amostras";
             yield return Title; yield return MainReason;
             foreach(var r in Findings) { yield return r.Title+" - "+r.Evidence; yield return r.Advice; }
-            if (StartupItems.Any(x=>x.Action))
-            {
-                yield return "INICIALIZAÇÃO — AÇÃO DISPONÍVEL";
-                foreach(var e in StartupItems.Where(x=>x.Action))
-                    yield return e.Name + "  ·  " + (e.Orphan ? "órfã (programa não encontrado)" : e.Duplicate ? "duplicada (versão mais nova mantida)" : "atualizador conhecido") + "  ·  " + e.Location;
-            }
-            if (Large.Count>0)
-            {
-                yield return "ARQUIVOS GRANDES — SOMENTE LISTA, NUNCA EXCLUÍDOS PELO GMJ";
-                foreach(var f in Large) yield return f.Path + "  ·  " + Num(f.Size/1073741824.0," GiB");
-            }
             yield return "Programas por processo. E/S inclui arquivos, rede e dispositivos. RAM residente pode ser compartilhada.";
             foreach(var a in Top())
                 yield return a.Name+" (PID "+a.Id+")  CPU "+Num(a.Cpu,"%")+"   RAM "+Num(a.MiB," MiB")+"   E/S "+Num(a.Io," MiB/s");
