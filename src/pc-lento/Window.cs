@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Windows.Forms;
 using System.IO;
@@ -157,13 +157,13 @@ namespace GMJ.Performance
             };
             FormClosing+=delegate(object sender,FormClosingEventArgs e) {
                 if(work.IsBusy) { closePending=true;e.Cancel=true;CancelWork();return; }
-                timer.Stop(); Restore(true);
+                timer.Stop(); tuning.Restore(true,AddLog);
                 if(tuning.Active)MessageBox.Show(this,"Algum ajuste não pôde ser restaurado. Confira o plano de energia e as prioridades no Windows.","PC lento");
             };
             FormClosed+=delegate{timer.Dispose();work.Dispose();if(cancel!=null)cancel.Dispose();};
             Buttons();
         }
-        sealed class Choice { public bool Priority,Plan,Files; }
+        sealed class Choice { public bool Priority,Plan,Files,Startup,Services,Restart; }
         void AddLog(string line)
         { lock(actions) actions.Add(DateTime.Now.ToString("HH:mm:ss")+"   "+line); }
         void Buttons()
@@ -172,7 +172,7 @@ namespace GMJ.Performance
             stop.Text=idle?"Fechar":"Cancelar"; stop.Enabled=true;
             quick.Enabled=longer.Enabled=idle;
             pdf.Enabled=idle && latest!=null;
-            undo.Enabled=idle && tuning.Active;
+            undo.Enabled=idle && (tuning.Active || tuning.HasPermanent || tuning.RestartScheduled);
             fix.Enabled=idle && !consumed && !tuning.Active && latest!=null && latest.CanAct && !Adjustments.Stale(latest,DateTime.Now);
         }
         void Begin(int count,Choice change)
@@ -199,7 +199,7 @@ namespace GMJ.Performance
             {
                 if(c!=null)
                 {
-                    tuning.Apply(original,c.Priority,c.Plan,c.Files,token,AddLog);
+                    tuning.Apply(original,c.Priority,c.Plan,c.Files,c.Startup,c.Services,c.Restart,token,AddLog);
                     token.ThrowIfCancellationRequested();
                     work.ReportProgress(0,"Repetindo a análise para comparar os resultados...");
                 }
@@ -309,7 +309,7 @@ namespace GMJ.Performance
         public string[] ReportLines()
         {
             if(latest==null)return new string[0];
-            var list=new List<string>{"GMJ Recovery Pro 1.1.0  |  PC lento",""};
+            var list=new List<string>{"GMJ Recovery Pro 1.3.0  |  PC lento",""};
             list.AddRange(History());
             list.Add("");list.AddRange(latest.Lines("MEDIÇÃO MAIS RECENTE"));
             if(original!=null && !Object.ReferenceEquals(original,latest)) { list.Add("");list.AddRange(original.Lines("REFERÊNCIA")); }
@@ -321,10 +321,11 @@ namespace GMJ.Performance
         }
         void Restore(bool all)
         {
-            if(!tuning.Active)return;
+            if(!tuning.Active && !(all && (tuning.HasPermanent || tuning.RestartScheduled)))return;
             int before;
             lock(actions)before=actions.Count;
             tuning.Restore(all,AddLog);
+            if(all) { tuning.UndoPermanent(AddLog); tuning.CancelRestart(AddLog); }
             int after;
             lock(actions)after=actions.Count;
             if(all || !tuning.Active || before!=after)
@@ -356,23 +357,33 @@ namespace GMJ.Performance
                 var energy=Option("Trocar Economia por Equilibrado enquanto o PC estiver na tomada. O consumo pode aumentar.",true);
                 var files=Option("Excluir permanentemente "+latest.Files.Count+" arquivo(s) .tmp de pelo menos 14 dias na pasta temporária do usuário ("+
                     Study.SizeText(latest.Bytes)+" estimados). A exclusão não pode ser desfeita.",false);
+                var startFix=Option("Remover "+latest.StartupItems.Count(x=>x.Action)+" entrada(s) da inicialização: órfãs, duplicadas de versão antiga (mantém a mais nova) e atualizadores conhecidos. Reversível em Desfazer ajustes.",true);
+                var svcFix=Option("Passar "+latest.Services.Count(x=>x.Candidate)+" serviço(s) de atualizador de Automático para Manual, sem parar o serviço agora. Reversível em Desfazer ajustes.",true);
+                var reboot=Option("Agendar a reinicialização do Windows em 60 minutos (há uma pendente). Dá para cancelar depois com shutdown /a.",false);
                 if(latest.Candidates.Count>0) panel.Controls.Add(priority);
                 if(latest.ChangePlan)panel.Controls.Add(energy);
                 if(latest.CanClean) panel.Controls.Add(files);
+                if(latest.CanFixStartup) panel.Controls.Add(startFix);
+                if(latest.CanFixServices) panel.Controls.Add(svcFix);
+                if(latest.Pending) panel.Controls.Add(reboot);
                 var notice=Caption(9,false);notice.Dock=DockStyle.None;notice.Size=new Size(550,77);
-                notice.Text="Prioridades e energia voltam ao normal em até 10 minutos ou ao fechar esta tela normalmente. Nenhum aplicativo será encerrado. O GMJ vai medir o PC de novo.";
+                notice.Text="Prioridades e energia voltam ao normal em até 10 minutos ou ao fechar esta tela normalmente. Inicialização e serviços ficam alterados até você usar Desfazer ajustes. Nenhum aplicativo será encerrado e nada será reiniciado sem a opção marcada. O GMJ vai medir o PC de novo.";
                 panel.Controls.Add(notice);
                 var bar=Bar();bar.Dock=DockStyle.Bottom;bar.Padding=new Padding(13,5,5,12);
                 var ok=Btn("Aplicar e medir",true);ok.DialogResult=DialogResult.OK;
                 var back=Btn("Cancelar",false);back.DialogResult=DialogResult.Cancel;d.CancelButton=back;
                 bar.Controls.Add(ok);bar.Controls.Add(back);d.Controls.Add(panel);d.Controls.Add(bar);
                 EventHandler update=delegate { ok.Enabled=(latest.Candidates.Count>0 && priority.Checked) ||
-                    (latest.ChangePlan && energy.Checked) || (latest.CanClean && files.Checked); };
-                priority.CheckedChanged+=update;energy.CheckedChanged+=update;files.CheckedChanged+=update;update(null,EventArgs.Empty);
+                    (latest.ChangePlan && energy.Checked) || (latest.CanClean && files.Checked) ||
+                    (latest.CanFixStartup && startFix.Checked) || (latest.CanFixServices && svcFix.Checked) ||
+                    (latest.Pending && reboot.Checked); };
+                priority.CheckedChanged+=update;energy.CheckedChanged+=update;files.CheckedChanged+=update;startFix.CheckedChanged+=update;svcFix.CheckedChanged+=update;reboot.CheckedChanged+=update;update(null,EventArgs.Empty);
                 if(d.ShowDialog(this)!=DialogResult.OK || !ok.Enabled)return;
                 if(Adjustments.Stale(latest,DateTime.Now)) {status.Text="Medição expirada. Analise novamente.";return;}
                 Begin(latest.Target,new Choice { Priority=latest.Candidates.Count>0 && priority.Checked,
-                    Plan=latest.ChangePlan && energy.Checked,Files=latest.CanClean && files.Checked });
+                    Plan=latest.ChangePlan && energy.Checked,Files=latest.CanClean && files.Checked,
+                    Startup=latest.CanFixStartup && startFix.Checked,Services=latest.CanFixServices && svcFix.Checked,
+                    Restart=latest.Pending && reboot.Checked });
             }
         }
     }

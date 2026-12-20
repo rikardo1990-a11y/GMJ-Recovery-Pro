@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.IO;
@@ -152,6 +153,54 @@ namespace GMJ.Performance
             foreach(string n in new[]{"report.pdf","profile.tmp.txt","image.jpg","d:stream.tmp","old.tmp.exe","backup.zip"})
                 Check(!TempItem.Eligible(n,FileAttributes.Normal,42,old,now),"wrong name "+n);
             Check(!TempItem.Eligible("new.tmp",FileAttributes.Normal,1,now.AddDays(-13),now),"protect recent");
+            // 1.3.0 pure startup classification. Fixtures are dummy files in a
+            // disposable folder; no registry, service or user file is touched.
+            Check(WindowsProbe.ParseTarget("\"C:\\Program Files\\App\\app.exe\" /quiet")=="C:\\Program Files\\App\\app.exe","quoted startup target");
+            Check(WindowsProbe.ParseTarget("C:\\App\\app.exe /quiet")=="C:\\App\\app.exe","unquoted startup target");
+            Check(WindowsProbe.ParseTarget("")=="" && WindowsProbe.ParseTarget(null)=="","empty startup target");
+            Check(WindowsProbe.StartupUpdater(new StartupEntry { Name="Qualquer",Target="C:\\x\\jusched.exe" }),"updater by executable");
+            Check(WindowsProbe.StartupUpdater(new StartupEntry { Name="Adobe Acrobat Synchronizer",Target="C:\\x\\outro.exe" }),"updater by name");
+            Check(WindowsProbe.StartupUpdater(new StartupEntry { Name="Google Update",Target="C:\\x\\GOOGLEUPDATE.EXE" }),"updater case-insensitive");
+            Check(!WindowsProbe.StartupUpdater(new StartupEntry { Name="Meu programa",Target="C:\\x\\meu.exe" }),"normal startup kept");
+            string startupRoot=Path.Combine(Path.GetTempPath(),"gmj-startup-"+Guid.NewGuid().ToString("N"));
+            try
+            {
+                Func<string,string> fixture=delegate(string rel) {
+                    string p=Path.Combine(startupRoot,rel);
+                    Directory.CreateDirectory(Path.GetDirectoryName(p));
+                    File.WriteAllText(p,"fixture");
+                    return p;
+                };
+                var normal=new StartupEntry { Name="Normal",Target=fixture("normal\\normal.exe") };
+                var orphan=new StartupEntry { Name="Orfa",Target=Path.Combine(startupRoot,"sumiu.exe") };
+                var dupFirst=new StartupEntry { Name="Dup1",Target=normal.Target };
+                var oldV=new StartupEntry { Name="App antiga",Target=fixture("app-1.9.0\\app.exe") };
+                var midV=new StartupEntry { Name="App media",Target=fixture("app-1.2.0\\app.exe") };
+                var newV=new StartupEntry { Name="App nova",Target=fixture("app-1.10.0\\app.exe") };
+                var other=new StartupEntry { Name="Outro",Target=fixture("app-1.0.0\\outro.exe") };
+                var unresolved=new StartupEntry { Name="Atalho",Target="" };
+                var items=new List<StartupEntry> { normal,orphan,dupFirst,oldV,midV,newV,other,unresolved };
+                WindowsProbe.ClassifyStartup(items);
+                Check(!normal.Action && orphan.Orphan && orphan.Action,"orphan startup entry");
+                Check(!normal.Duplicate && dupFirst.Duplicate,"exact duplicate startup entry");
+                Check(oldV.Duplicate && midV.Duplicate && !newV.Duplicate && !newV.Action,"newest app version kept");
+                Check(!other.Duplicate && !other.Action,"different executable not grouped");
+                Check(!unresolved.Action,"unresolved shortcut never marked");
+            }
+            finally { if(Directory.Exists(startupRoot)) Directory.Delete(startupRoot,true); }
+            // 1.3.0 action gates: startup/service fixes enable the package,
+            // and the storage Danger gate still blocks everything.
+            // (UpdaterServices is private and candidate selection lives inside
+            // the WMI probe, so the service list itself is not unit-testable
+            // here; only its gate is exercised, with a hand-built candidate.)
+            s=StudyForTest(0);
+            s.StartupItems.Add(new StartupEntry { Name="Orfa",Target="C:\\sumiu.exe",Orphan=true });
+            s.Services.Add(new ServiceItem { Name="gupdate",Display="Google Update",Candidate=true });
+            s.Diagnose();
+            Check(s.CanFixStartup && s.CanFixServices && s.CanAct,"startup and service gates open");
+            Check(s.Findings.Any(f=>f.Title.Contains("Serviços em segundo plano")),"background services finding");
+            s.BadDisk=true;s.Diagnose();
+            Check(!s.CanFixStartup && !s.CanFixServices && !s.CanAct,"storage warning blocks new fixes");
             TempItem.VerifyFiles(Check);
             Adjustments.VerifyRestore(Check);
             Window.VerifyView(StudyForTest(12),StudyForTest(1),Check);
