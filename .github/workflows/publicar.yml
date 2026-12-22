@@ -1,15 +1,15 @@
-name: Validar e publicar Recovery Pro
-on:
-  push:
-    branches: [main, 'feature/pc-lento-1.1.0']
-    paths:
-      - 'GMJ-Recovery-Pro-Fontes-GitHub-*.zip'
-      - 'release-patches/*.b64'
-      - 'release-patches/*.py'
-      - 'src/pc-lento/**'
-      - 'tests/Performance*'
-      - '.github/workflows/publicar.yml'
-  workflow_dispatch:
+      name: Validar e publicar Recovery Pro
+      on:
+        push:
+          branches: [main, 'feature/pc-lento-1.1.0']
+          paths:
+            - 'GMJ-Recovery-Pro-Fontes-GitHub-*.zip'
+            - 'release-patches/*.b64'
+            - 'release-patches/*.py'
+            - 'src/pc-lento/**'
+            - 'tests/Performance*'
+            - '.github/workflows/publicar.yml'
+        workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -196,17 +196,17 @@ jobs:
           if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-1.4.0.zip ] && [ -f release-patches/1.4.0.py ]; then
             python3 release-patches/1.4.0.py GMJ-Recovery-Pro-Fontes-GitHub-1.3.0.zip GMJ-Recovery-Pro-Fontes-GitHub-1.4.0.zip
           fi
-  - name: Backup opcional, correções da saúde do disco e da tela de ferramentas 1.5.0
-  shell: bash
-  run: |
-    if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-1.5.0.zip ] && [ -f release-patches/1.5.0.py ]; then
-      python3 release-patches/1.5.0.py GMJ-Recovery-Pro-Fontes-GitHub-1.4.0.zip GMJ-Recovery-Pro-Fontes-GitHub-1.5.0.zip
+      - name: Backup opcional, correções da saúde do disco e da tela de ferramentas 1.5.0
+        shell: bash
+        run: |
+          if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-1.5.0.zip ] && [ -f release-patches/1.5.0.py ]; then
+            python3 release-patches/1.5.0.py GMJ-Recovery-Pro-Fontes-GitHub-1.4.0.zip GMJ-Recovery-Pro-Fontes-GitHub-1.5.0.zip
           fi
-          - name: Botoes do pendrive, liberar espaco, migrar perfil e retomada 1.6.0
-    shell: bash
-    run: |
-      if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-1.6.0.zip ] && [ -f release-patches/1.6.0.py ]; then
-      python3 release-patches/1.6.0.py GMJ-Recovery-Pro-Fontes-GitHub-1.5.0.zip GMJ-Recovery-Pro-Fontes-GitHub-1.6.0.zip
+      - name: Botoes do pendrive, liberar espaco, migrar perfil e retomada 1.6.0
+        shell: bash
+        run: |
+          if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-1.6.0.zip ] && [ -f release-patches/1.6.0.py ]; then
+            python3 release-patches/1.6.0.py GMJ-Recovery-Pro-Fontes-GitHub-1.5.0.zip GMJ-Recovery-Pro-Fontes-GitHub-1.6.0.zip
           fi
       - id: source
         shell: bash
