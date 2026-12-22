@@ -956,6 +956,12 @@ def fix_main_script(text):
     text = edit(text,
         "if($buttons.Count -ne 11){throw 'Performance controls missing'}",
         "if($buttons.Count -ne 12){throw 'Performance controls missing'}")
+    # A grade de saude do disco ganhou as colunas Veredito e Vida util
+    # (fix_storage_health: 7 -> 9 colunas); a trava acompanha.
+    # (Sem este ajuste, o run #64 falhou no validate com 'Disk grid missing.')
+    text = edit(text,
+        "if($gmjHealthGrid.Columns.Count -ne 7){throw 'Disk grid missing.'}",
+        "if($gmjHealthGrid.Columns.Count -ne 9){throw 'Disk grid missing.'}")
     return text
 
 
@@ -965,7 +971,7 @@ REQUIRED = ('payload/GMJ-Recovery.ps1', 'payload/GMJ-StorageHealth.ps1', 'payloa
             'payload/GMJ-LiveCommand.cs', 'payload/Perf-Window.cs',
             'payload/LEIA-ME.txt', 'payload/LEIA-ME-PORTATIL.txt',
             'payload/GMJ-Update.ps1', 'branding.py')
-MARKERS = {'payload/GMJ-Recovery.ps1': ('$buttons.Count -ne 12',),
+MARKERS = {'payload/GMJ-Recovery.ps1': ('$buttons.Count -ne 12', '$gmjHealthGrid.Columns.Count -ne 9'),
            'payload/GMJ-StorageHealth.ps1': ('GMJDiskVerdict',),
            'payload/Perf-Diagnosis.cs': ('DiskPredictFailure', 'CentralProtected', 'PersonalProtection', 'GMJ-PC-Lento-Protegidos'),
            'payload/Perf-Windows.cs': ('MSFT_StorageReliabilityCounter', 'CentralProtected', 'PersonalProtected'),
