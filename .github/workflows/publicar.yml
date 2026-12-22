@@ -1,15 +1,15 @@
-      name: Validar e publicar Recovery Pro
-      on:
-        push:
-          branches: [main, 'feature/pc-lento-1.1.0']
-          paths:
-            - 'GMJ-Recovery-Pro-Fontes-GitHub-*.zip'
-            - 'release-patches/*.b64'
-            - 'release-patches/*.py'
-            - 'src/pc-lento/**'
-            - 'tests/Performance*'
-            - '.github/workflows/publicar.yml'
-        workflow_dispatch:
+name: Validar e publicar Recovery Pro
+on:
+  push:
+    branches: [main, 'feature/pc-lento-1.1.0']
+    paths:
+      - 'GMJ-Recovery-Pro-Fontes-GitHub-*.zip'
+      - 'release-patches/*.b64'
+      - 'release-patches/*.py'
+      - 'src/pc-lento/**'
+      - 'tests/Performance*'
+      - '.github/workflows/publicar.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
