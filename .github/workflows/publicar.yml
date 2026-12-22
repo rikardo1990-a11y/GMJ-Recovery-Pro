@@ -190,6 +190,12 @@ jobs:
           if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-1.3.0.zip ] && [ -f release-patches/1.3.0.py ]; then
             python3 release-patches/1.3.0.py GMJ-Recovery-Pro-Fontes-GitHub-1.2.0.zip GMJ-Recovery-Pro-Fontes-GitHub-1.3.0.zip
           fi
+      - name: Integrar saúde do disco, proteção Central e seleção por item 1.4.0
+        shell: bash
+        run: |
+          if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-1.4.0.zip ] && [ -f release-patches/1.4.0.py ]; then
+            python3 release-patches/1.4.0.py GMJ-Recovery-Pro-Fontes-GitHub-1.3.0.zip GMJ-Recovery-Pro-Fontes-GitHub-1.4.0.zip
+          fi
       - id: source
         shell: bash
         run: |
@@ -247,11 +253,11 @@ jobs:
             [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName,[ref]$tokens,[ref]$errors)
             if ($errors.Count) { throw ("Syntax: " + $_.Name + " " + ($errors | Out-String)) }
           }
-          if ($env:GMJ_TEST_VERSION -in @('1.0.0','1.0.1','1.0.2','1.0.3','1.0.4','1.0.5','1.1.0','1.2.0','1.3.0')) { $env:GMJ_UI_PREVIEW=Join-Path $env:RUNNER_TEMP 'GMJ-Recovery-Pro-interface.png' }
-          if ($env:GMJ_TEST_VERSION -in @('1.0.5','1.1.0','1.2.0','1.3.0')) { $env:GMJ_TEST_AUTOPILOT='1' }
-          if ($env:GMJ_TEST_VERSION -in @('1.1.0','1.2.0','1.3.0')) { $env:GMJ_TEST_PERFORMANCE='1' }
+          if ($env:GMJ_TEST_VERSION -in @('1.0.0','1.0.1','1.0.2','1.0.3','1.0.4','1.0.5','1.1.0','1.2.0','1.3.0','1.4.0')) { $env:GMJ_UI_PREVIEW=Join-Path $env:RUNNER_TEMP 'GMJ-Recovery-Pro-interface.png' }
+          if ($env:GMJ_TEST_VERSION -in @('1.0.5','1.1.0','1.2.0','1.3.0','1.4.0')) { $env:GMJ_TEST_AUTOPILOT='1' }
+          if ($env:GMJ_TEST_VERSION -in @('1.1.0','1.2.0','1.3.0','1.4.0')) { $env:GMJ_TEST_PERFORMANCE='1' }
           & .\source\payload\GMJ-Recovery.ps1 -SelfTest
-          if ($env:GMJ_TEST_VERSION -in @('0.8.5','0.8.6','0.8.7','0.8.8','0.8.9','0.9.1','0.9.2','0.9.3','0.9.4','0.9.5','0.9.6','0.9.7','1.0.0','1.0.1','1.0.2','1.0.3','1.0.4','1.0.5','1.1.0','1.2.0','1.3.0')) {
+          if ($env:GMJ_TEST_VERSION -in @('0.8.5','0.8.6','0.8.7','0.8.8','0.8.9','0.9.1','0.9.2','0.9.3','0.9.4','0.9.5','0.9.6','0.9.7','1.0.0','1.0.1','1.0.2','1.0.3','1.0.4','1.0.5','1.1.0','1.2.0','1.3.0','1.4.0')) {
             $tokens=$null;$errors=$null
             $ast=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\source\payload\GMJ-Prepare.ps1).Path,[ref]$tokens,[ref]$errors)
             $fn=$ast.Find({param($a) $a -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq 'GMJMergeWin11Controls'},$true)
@@ -270,7 +276,7 @@ jobs:
             if(@($r.control | Where-Object {$_.VTOY_WIN11_BYPASS_CHECK -eq '0'}).Count -ne 1){throw 'Disable option failed'}
             Write-Host 'Ventoy merge and disable tested without accessing disks.'
           }
-          if ($env:GMJ_TEST_VERSION -in @('0.8.6','0.8.7','0.8.8','0.8.9','0.9.1','0.9.2','0.9.3','0.9.4','0.9.5','0.9.6','0.9.7','1.0.0','1.0.1','1.0.2','1.0.3','1.0.4','1.0.5','1.1.0','1.2.0','1.3.0')) {
+          if ($env:GMJ_TEST_VERSION -in @('0.8.6','0.8.7','0.8.8','0.8.9','0.9.1','0.9.2','0.9.3','0.9.4','0.9.5','0.9.6','0.9.7','1.0.0','1.0.1','1.0.2','1.0.3','1.0.4','1.0.5','1.1.0','1.2.0','1.3.0','1.4.0')) {
             $tokens=$null;$errors=$null
             $ast=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\source\payload\GMJ-Prepare.ps1).Path,[ref]$tokens,[ref]$errors)
             foreach($name in @('GMJProfileXml','GMJMergeBootProfiles')){
@@ -288,7 +294,7 @@ jobs:
             if($r.auto_install.Count -ne 2){throw 'Duplicate profile'}
             Write-Host 'XML and profile merge tests passed. No disks accessed.'
           }
-          if ($env:GMJ_TEST_VERSION -in @('0.8.8','0.8.9','0.9.1','0.9.2','0.9.3','0.9.4','0.9.5','0.9.6','0.9.7','1.0.0','1.0.1','1.0.2','1.0.3','1.0.4','1.0.5','1.1.0','1.2.0','1.3.0')) {
+          if ($env:GMJ_TEST_VERSION -in @('0.8.8','0.8.9','0.9.1','0.9.2','0.9.3','0.9.4','0.9.5','0.9.6','0.9.7','1.0.0','1.0.1','1.0.2','1.0.3','1.0.4','1.0.5','1.1.0','1.2.0','1.3.0','1.4.0')) {
             $tokens=$null;$errors=$null
             $ast=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\source\payload\GMJ-Advanced.ps1).Path,[ref]$tokens,[ref]$errors)
             $fn=$ast.Find({param($a) $a -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq 'GMJBootDecision'},$true)
@@ -303,7 +309,7 @@ jobs:
             if((GMJBootDecision $true 1 1 $true $false 0) -ne 'no-evidence'){throw 'Unnecessary repair requested'}
             Write-Host 'Seven offline decision tests passed without accessing disks.'
           }
-          if ($env:GMJ_TEST_VERSION -in @('0.8.9','0.9.1','0.9.2','0.9.3','0.9.4','0.9.5','0.9.6','0.9.7','1.0.0','1.0.1','1.0.2','1.0.3','1.0.4','1.0.5','1.1.0','1.2.0','1.3.0')) {
+          if ($env:GMJ_TEST_VERSION -in @('0.8.9','0.9.1','0.9.2','0.9.3','0.9.4','0.9.5','0.9.6','0.9.7','1.0.0','1.0.1','1.0.2','1.0.3','1.0.4','1.0.5','1.1.0','1.2.0','1.3.0','1.4.0')) {
             $tokens=$null;$errors=$null
             $ast=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\source\payload\GMJ-Advanced.ps1).Path,[ref]$tokens,[ref]$errors)
             foreach($name in @('GMJImageField','GMJImageMeta','GMJRepairSourceMatch')){
@@ -329,7 +335,7 @@ jobs:
             if(GMJRepairSourceMatch $target $source){throw 'Unknown language accepted'}
             Write-Host 'Seven source compatibility tests passed. No disks accessed.'
           }
-          if ($env:GMJ_TEST_VERSION -in @('0.9.1','0.9.2','0.9.3','0.9.4','0.9.5','0.9.6','0.9.7','1.0.0','1.0.1','1.0.2','1.0.3','1.0.4','1.0.5','1.1.0','1.2.0','1.3.0')) {
+          if ($env:GMJ_TEST_VERSION -in @('0.9.1','0.9.2','0.9.3','0.9.4','0.9.5','0.9.6','0.9.7','1.0.0','1.0.1','1.0.2','1.0.3','1.0.4','1.0.5','1.1.0','1.2.0','1.3.0','1.4.0')) {
             $tokens=$null;$errors=$null
             $ast=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\source\payload\GMJ-Update.ps1).Path,[ref]$tokens,[ref]$errors)
             $fn=$ast.Find({param($a) $a -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq 'GMJUpdateCanRestart'},$true)
@@ -349,7 +355,7 @@ jobs:
             if($hErrors.Count){throw ('Helper syntax: '+($hErrors|Out-String))}
             Write-Host 'Seven update guards and replacement helper syntax validated. No EXE replaced.'
           }
-          if ($env:GMJ_TEST_VERSION -in @('0.9.2','0.9.3','0.9.4','0.9.5','0.9.6','0.9.7','1.0.0','1.0.1','1.0.2','1.0.3','1.0.4','1.0.5','1.1.0','1.2.0','1.3.0')) {
+          if ($env:GMJ_TEST_VERSION -in @('0.9.2','0.9.3','0.9.4','0.9.5','0.9.6','0.9.7','1.0.0','1.0.1','1.0.2','1.0.3','1.0.4','1.0.5','1.1.0','1.2.0','1.3.0','1.4.0')) {
             $tokens=$null;$errors=$null
             $ast=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\source\payload\Gerar-WinPE.ps1).Path,[ref]$tokens,[ref]$errors)
             $fn=$ast.Find({param($a) $a -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq 'GMJValidateBootInf'},$true)
@@ -374,7 +380,7 @@ jobs:
               Write-Host 'INF validation passed; recursive driver injection removed. No actual DISM build executed.'
             }finally{Remove-Item -LiteralPath $temp -Recurse -Force}
           }
-          if ($env:GMJ_TEST_VERSION -in @('0.9.3','0.9.4','0.9.5','0.9.6','0.9.7','1.0.0','1.0.1','1.0.2','1.0.3','1.0.4','1.0.5','1.1.0','1.2.0','1.3.0')) {
+          if ($env:GMJ_TEST_VERSION -in @('0.9.3','0.9.4','0.9.5','0.9.6','0.9.7','1.0.0','1.0.1','1.0.2','1.0.3','1.0.4','1.0.5','1.1.0','1.2.0','1.3.0','1.4.0')) {
             $tokens=$null;$errors=$null
             $ast=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\source\payload\GMJ-Prepare.ps1).Path,[ref]$tokens,[ref]$errors)
             $fn=$ast.Find({param($a) $a -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq 'GMJParseMediaProgress'},$true)
@@ -390,7 +396,7 @@ jobs:
             if(GMJParseMediaProgress 'No markers'){throw 'Invented progress'}
             Write-Host 'Progress parsing validated for stage changes, dot/comma decimals and absent data.'
           }
-          if ($env:GMJ_TEST_VERSION -in @('0.9.6','0.9.7','1.0.0','1.0.1','1.0.2','1.0.3','1.0.4','1.0.5','1.1.0','1.2.0','1.3.0')) {
+          if ($env:GMJ_TEST_VERSION -in @('0.9.6','0.9.7','1.0.0','1.0.1','1.0.2','1.0.3','1.0.4','1.0.5','1.1.0','1.2.0','1.3.0','1.4.0')) {
             Add-Type -AssemblyName System.Drawing
             Add-Type -Path .\source\payload\GMJ-Branding.cs
             $icon=New-Object Drawing.Icon((Resolve-Path .\source\payload\GMJ-Recovery.ico).Path)
@@ -398,7 +404,7 @@ jobs:
             Write-Host 'Branding helper compiled and icon loaded successfully.'
           }
 
-          if ($env:GMJ_TEST_VERSION -in @('1.0.3','1.0.4','1.0.5','1.1.0','1.2.0','1.3.0')) {
+          if ($env:GMJ_TEST_VERSION -in @('1.0.3','1.0.4','1.0.5','1.1.0','1.2.0','1.3.0','1.4.0')) {
             $source=Get-Content -LiteralPath .\source\payload\GMJ-Recovery.ps1 -Raw
             if($source -match 'GMJBootAutoPulse|GMJToggleBootAuto'){throw 'Automatic ISO rebuild still present'}
             if($source -notmatch 'Manter ISO existente'){throw 'Keep ISO option missing'}
@@ -413,7 +419,7 @@ jobs:
             Write-Host 'Desktop and ISO update cycles separated. No ISO generated.'
           }
 
-          if ($env:GMJ_TEST_VERSION -in @('1.0.4','1.0.5','1.1.0','1.2.0','1.3.0')) {
+          if ($env:GMJ_TEST_VERSION -in @('1.0.4','1.0.5','1.1.0','1.2.0','1.3.0','1.4.0')) {
             $tokens=$null;$errors=$null
             $ast=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\source\payload\GMJ-Recovery.ps1).Path,[ref]$tokens,[ref]$errors)
             foreach($name in @('GMJAutoCompare','GMJReportPdf')){
@@ -440,7 +446,7 @@ jobs:
           }
 
       - name: Guardar imagem real da interface validada
-        if: ${{ needs.prepare.outputs.version == '1.0.0' || needs.prepare.outputs.version == '1.0.1' || needs.prepare.outputs.version == '1.0.2' || needs.prepare.outputs.version == '1.0.3' || needs.prepare.outputs.version == '1.0.4' || needs.prepare.outputs.version == '1.0.5' || needs.prepare.outputs.version == '1.1.0' || needs.prepare.outputs.version == '1.2.0' || needs.prepare.outputs.version == '1.3.0' }}
+        if: ${{ needs.prepare.outputs.version == '1.0.0' || needs.prepare.outputs.version == '1.0.1' || needs.prepare.outputs.version == '1.0.2' || needs.prepare.outputs.version == '1.0.3' || needs.prepare.outputs.version == '1.0.4' || needs.prepare.outputs.version == '1.0.5' || needs.prepare.outputs.version == '1.1.0' || needs.prepare.outputs.version == '1.2.0' || needs.prepare.outputs.version == '1.3.0' || needs.prepare.outputs.version == '1.4.0' }}
         uses: actions/upload-artifact@v4
         with:
           name: interface-professional
@@ -478,7 +484,7 @@ jobs:
           GMJ_TEST_VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           $ErrorActionPreference='Stop'
-          if ($env:GMJ_TEST_VERSION -in @('0.9.6','0.9.7','1.0.0','1.0.1','1.0.2','1.0.3','1.0.4','1.0.5','1.1.0','1.2.0','1.3.0')) {
+          if ($env:GMJ_TEST_VERSION -in @('0.9.6','0.9.7','1.0.0','1.0.1','1.0.2','1.0.3','1.0.4','1.0.5','1.1.0','1.2.0','1.3.0','1.4.0')) {
             $exe=(Resolve-Path .\GMJ-Recovery-Pro.exe).Path
             $v=[Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
             if($v.ProductName -ne 'GMJ Recovery Pro' -or $v.FileDescription -ne 'GMJ Recovery Pro - Professional Edition' -or $v.FileVersion -ne ($env:GMJ_TEST_VERSION+'.0')){throw 'Missing or incorrect native version metadata'}
@@ -493,7 +499,7 @@ jobs:
           path: project
           persist-credentials: false
       - name: Testar o EXE final em pasta isolada
-        if: needs.prepare.outputs.version == '1.1.0' || needs.prepare.outputs.version == '1.2.0' || needs.prepare.outputs.version == '1.3.0'
+        if: needs.prepare.outputs.version == '1.1.0' || needs.prepare.outputs.version == '1.2.0' || needs.prepare.outputs.version == '1.3.0' || needs.prepare.outputs.version == '1.4.0'
         shell: powershell
         env:
           GMJ_TEST_VERSION: ${{ needs.prepare.outputs.version }}
