@@ -947,13 +947,26 @@ Na inicialização, o GMJ identifica entradas cujo programa não existe mais''')
     return text
 
 
+def fix_main_script(text):
+    # A tela do PC lento ganhou o botao "Itens protegidos" (fix_window_selection),
+    # entao os botoes dos paineis de fluxo da janela principal passam de 11
+    # para 12; a trava do teste de integracao acompanha a nova contagem.
+    # (Sem este ajuste, o CI da 1.4.0 falhou no validate com
+    # 'Performance controls missing' — run #63, 22/12/2026.)
+    text = edit(text,
+        "if($buttons.Count -ne 11){throw 'Performance controls missing'}",
+        "if($buttons.Count -ne 12){throw 'Performance controls missing'}")
+    return text
+
+
 # --------------------------------------------------------------------- main
-REQUIRED = ('payload/GMJ-StorageHealth.ps1', 'payload/Perf-Diagnosis.cs',
+REQUIRED = ('payload/GMJ-Recovery.ps1', 'payload/GMJ-StorageHealth.ps1', 'payload/Perf-Diagnosis.cs',
             'payload/Perf-Windows.cs', 'payload/Perf-Adjustments.cs',
             'payload/GMJ-LiveCommand.cs', 'payload/Perf-Window.cs',
             'payload/LEIA-ME.txt', 'payload/LEIA-ME-PORTATIL.txt',
             'payload/GMJ-Update.ps1', 'branding.py')
-MARKERS = {'payload/GMJ-StorageHealth.ps1': ('GMJDiskVerdict',),
+MARKERS = {'payload/GMJ-Recovery.ps1': ('$buttons.Count -ne 12',),
+           'payload/GMJ-StorageHealth.ps1': ('GMJDiskVerdict',),
            'payload/Perf-Diagnosis.cs': ('DiskPredictFailure', 'CentralProtected', 'PersonalProtection', 'GMJ-PC-Lento-Protegidos'),
            'payload/Perf-Windows.cs': ('MSFT_StorageReliabilityCounter', 'CentralProtected', 'PersonalProtected'),
            'payload/Perf-Adjustments.cs': ('!x.Protected', 'UndoSome', 'JournalText'),
@@ -976,6 +989,8 @@ with ZipFile(base) as original:
                     # Native FileVersion 1.4.0.0, same pattern/assert as 1.3.0.
                     assert text.count('(1<<16)|3,0') == 2
                     text = text.replace('(1<<16)|3,0', '(1<<16)|4,0')
+                elif name == 'payload/GMJ-Recovery.ps1':
+                    text = fix_main_script(text)
                 elif name == 'payload/GMJ-StorageHealth.ps1':
                     text = fix_storage_health(text)
                 elif name == 'payload/Perf-Diagnosis.cs':
