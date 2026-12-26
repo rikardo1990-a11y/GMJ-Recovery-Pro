@@ -226,12 +226,12 @@ jobs:
           if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-1.7.2.zip ] && [ -f release-patches/1.7.2.py ]; then
             python3 release-patches/1.7.2.py GMJ-Recovery-Pro-Fontes-GitHub-1.7.1.zip GMJ-Recovery-Pro-Fontes-GitHub-1.7.2.zip
           fi
-  - name: Gerenciador corrigido, sentinela e liberar memoria 1.7.3
-    shell: bash
-    run: |
-      if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-1.7.3.zip ] && [ -f release-patches/1.7.3.py ]; then
-      python3 release-patches/1.7.3.py GMJ-Recovery-Pro-Fontes-GitHub-1.7.2.zip GMJ-Recovery-Pro-Fontes-GitHub-1.7.3.zip
-  fi
+      - name: Gerenciador corrigido, sentinela e liberar memoria 1.7.3
+        shell: bash
+        run: |
+          if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-1.7.3.zip ] && [ -f release-patches/1.7.3.py ]; then
+            python3 release-patches/1.7.3.py GMJ-Recovery-Pro-Fontes-GitHub-1.7.2.zip GMJ-Recovery-Pro-Fontes-GitHub-1.7.3.zip
+          fi
       - id: source
         shell: bash
         run: |
