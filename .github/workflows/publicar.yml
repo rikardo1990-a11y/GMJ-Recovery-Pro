@@ -223,7 +223,7 @@ jobs:
       - name: Gerenciador de processos, duplicados acionaveis e PC lento completo 1.7.2
         shell: bash
         run: |
-        if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-1.7.2.zip ] && [ -f release-patches/1.7.2.py ]; then
+          if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-1.7.2.zip ] && [ -f release-patches/1.7.2.py ]; then
             python3 release-patches/1.7.2.py GMJ-Recovery-Pro-Fontes-GitHub-1.7.1.zip GMJ-Recovery-Pro-Fontes-GitHub-1.7.2.zip
           fi
       - id: source
