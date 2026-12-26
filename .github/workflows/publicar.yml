@@ -220,12 +220,12 @@ jobs:
           if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-1.7.1.zip ] && [ -f release-patches/1.7.1.py ]; then
             python3 release-patches/1.7.1.py GMJ-Recovery-Pro-Fontes-GitHub-1.7.0.zip GMJ-Recovery-Pro-Fontes-GitHub-1.7.1.zip
           fi
-        - id: source
+      - id: source
         shell: bash
         run: |
           python3 - <<'PY'
           import os, re, pathlib, zipfile
-        candidates=[]
+          candidates=[]
           for p in pathlib.Path('.').glob('GMJ-Recovery-Pro-Fontes-GitHub-*.zip'):
               m=re.fullmatch(r'GMJ-Recovery-Pro-Fontes-GitHub-(\d+\.\d+\.\d+)\.zip',p.name)
               if m: candidates.append((tuple(map(int,m[1].split('.'))),m[1],p))
