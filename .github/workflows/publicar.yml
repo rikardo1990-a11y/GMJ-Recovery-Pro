@@ -208,12 +208,12 @@ jobs:
           if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-1.6.0.zip ] && [ -f release-patches/1.6.0.py ]; then
             python3 release-patches/1.6.0.py GMJ-Recovery-Pro-Fontes-GitHub-1.5.0.zip GMJ-Recovery-Pro-Fontes-GitHub-1.6.0.zip
           fi
-                - name: Login por interruptor, progresso, atualizador retomavel e PC lento completo 1.7.0
-                  shell: bash
-                  run: |
-                    if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-1.7.0.zip ] && [ -f release-patches/1.7.0.py ]; then
-                      python3 release-patches/1.7.0.py GMJ-Recovery-Pro-Fontes-GitHub-1.6.0.zip GMJ-Recovery-Pro-Fontes-GitHub-1.7.0.zip
-                    fi
+      - name: Login por interruptor, progresso, atualizador retomavel e PC lento completo 1.7.0
+        shell: bash
+        run: |
+          if [ ! -f GMJ-Recovery-Pro-Fontes-GitHub-1.7.0.zip ] && [ -f release-patches/1.7.0.py ]; then
+            python3 release-patches/1.7.0.py GMJ-Recovery-Pro-Fontes-GitHub-1.6.0.zip GMJ-Recovery-Pro-Fontes-GitHub-1.7.0.zip
+          fi
       - id: source
         shell: bash
         run: |
